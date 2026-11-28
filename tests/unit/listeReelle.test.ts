@@ -578,7 +578,7 @@ describe('liste triée produite à partir du vrai fichier', () => {
       'CMC DISTR CMC A0004901 TROUSSE PREMIERS SOINS Z17/A05A00 7,80',
     );
     const total = page2.at(-1)?.elements ?? [];
-    expect(total.map((e) => e.texte)).toEqual(['Total valorisation', '15259.64']);
+    expect(total.map((e) => e.texte)).toEqual(['Total valorisation', '15 259,64']);
     // Valeur alignée à droite sous PMP, comme les montants ; libellé en petit (corps 7).
     const montant = page2.at(-2)?.elements.at(-1) as ElementTexte;
     const valeur = total[1] as ElementTexte;
@@ -600,7 +600,7 @@ describe('liste triée produite à partir du vrai fichier', () => {
         ),
       )
         .map((b) => texteBande(b.elements))
-        .filter((t) => t !== '15259.64');
+        .filter((t) => t !== '15 259,64');
     });
     const attendu = triees.map((l) =>
       [l.fournisseur, l.constructeur, l.reference, l.designation.trim(), l.casier, l.comptage, l.pa]
@@ -627,7 +627,7 @@ describe('rangée « Total valorisation » : pagination de la sortie', () => {
     expect(relues[0]?.elements.some((e) => e.texte === 'Total valorisation')).toBe(false);
     const textes = relues[1]?.elements.map((e) => e.texte) ?? [];
     expect(textes).toContain('Total valorisation');
-    expect(textes).toContain('15259.64');
+    expect(textes).toContain('15 259,64');
     expect(textes).not.toContain('BOREL IND');
     const liste = await construireListeTriee(
       { ...reelle, lignes: quarante, diagnostic: { ...reelle.diagnostic, nbRangeesTableau: 40 } },

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FormatInvalideError } from '@/lib/erreurs';
-import { essayerCentiemes, formaterCentimes, versCentiemes } from '@/lib/extraction/nombres';
+import {
+  essayerCentiemes,
+  formaterCentimes,
+  formaterValeurTotal,
+  versCentiemes,
+} from '@/lib/extraction/nombres';
 
 describe('versCentiemes', () => {
   it.each([
@@ -82,5 +87,18 @@ describe('formaterCentimes', () => {
 
   it('refuse un nombre non entier', () => {
     expect(() => formaterCentimes(1.5)).toThrow(FormatInvalideError);
+  });
+});
+
+describe('formaterValeurTotal (Total valorisation DBS)', () => {
+  it.each([
+    ['15259.64', '15 259,64'],
+    ['15 259,64', '15 259,64'],
+    ['-1234.5', '-1 234,50'],
+    ['42', '42,00'],
+    ['0.00', '0,00'],
+    ['abc', 'abc'],
+  ])('%s → %s', (entree, attendu) => {
+    expect(formaterValeurTotal(entree)).toBe(attendu);
   });
 });

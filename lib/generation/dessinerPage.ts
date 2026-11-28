@@ -6,7 +6,7 @@ import type {
   LigneListe,
   RangeeTotalListe,
 } from '../domain/types';
-import { formaterCentimes } from '../extraction/nombres';
+import { formaterCentimes, formaterValeurTotal } from '../extraction/nombres';
 import {
   CADRE_COMPTAGE_SIGNATURE,
   ENTETE,
@@ -402,7 +402,12 @@ function dessinerTotalListe(
     graisse: TOTAL_LISTE.graisse,
   };
   ecrire(page, total.libelle, { ...style, x: TOTAL_LISTE.xLibelle, alignement: 'gauche' }, polices);
-  ecrire(page, total.valeur, { ...style, x: TOTAL_LISTE.xValeur, alignement: 'droite' }, polices);
+  ecrire(
+    page,
+    formaterValeurTotal(total.valeur),
+    { ...style, x: TOTAL_LISTE.xValeur, alignement: 'droite' },
+    polices,
+  );
 }
 
 function dessinerPied<L>(page: PDFPage, modele: ModelePage<L>, polices: PolicesDessin): void {

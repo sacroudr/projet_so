@@ -107,7 +107,7 @@ test.describe('trier une liste de comptage', () => {
     await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:38');
     await expect(page.getByTestId('site')).toHaveText('SECLIN');
     await expect(page.getByTestId('listing')).toHaveText('0');
-    await expect(page.getByTestId('total-valorisation')).toHaveText('15259.64');
+    await expect(page.getByTestId('total-valorisation')).toHaveText('15 259,64');
 
     const tableau = apercu(page);
     await expect(tableau.getByRole('columnheader')).toHaveText([
@@ -135,7 +135,7 @@ test.describe('trier une liste de comptage', () => {
     );
     const pied = tableau.getByTestId('apercu-total-valorisation');
     await expect(pied).toContainText('Total valorisation');
-    await expect(pied).toContainText('15259.64');
+    await expect(pied).toContainText('15 259,64');
     await capturer(page, 'tri-reelle', largeur(info));
 
     const attente = page.waitForEvent('download');
@@ -156,7 +156,7 @@ test.describe('trier une liste de comptage', () => {
     }
     expect(pages[0]?.elements.map((e) => e.texte)).not.toContain('Total valorisation');
     expect(pages[1]?.elements.map((e) => e.texte)).toEqual(
-      expect.arrayContaining(['Total valorisation', '15259.64']),
+      expect.arrayContaining(['Total valorisation', '15 259,64']),
     );
   });
 

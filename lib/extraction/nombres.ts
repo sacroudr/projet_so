@@ -53,3 +53,20 @@ export function formaterCentimes(centimes: number): string {
   const unitesGroupees = unites.replace(/\B(?=(\d{3})+(?!\d))/g, SEPARATEUR_MILLIERS_DBS);
   return `${centimes < 0 ? '-' : ''}${unitesGroupees},${decimales}`;
 }
+
+/**
+ * Valeur de total imprimée par DBS (ex. « Total valorisation 15259.64 », point décimal)
+ * → format français DBS « 15 259,64 » (décision de Sonia, 29/11/2026). Accepte aussi la
+ * virgule et les espaces de milliers. Texte rendu tel quel s'il n'est pas un nombre.
+ */
+export function formaterValeurTotal(texte: string): string {
+  const brut = texte.trim();
+  const m = /^(-?)(\d[\d   ]*)(?:[.,](\d{1,2}))?$/.exec(brut);
+  if (m === null) return brut;
+  const [, signe = '', entier = '', decimales = ''] = m;
+  const centimes =
+    Number.parseInt(entier.replace(/[\s  ]/g, ''), 10) * CENTIEMES_PAR_UNITE +
+    Number.parseInt(decimales.padEnd(2, '0'), 10);
+  if (!Number.isSafeInteger(centimes)) return brut;
+  return formaterCentimes(signe === '-' ? -centimes || 0 : centimes);
+}

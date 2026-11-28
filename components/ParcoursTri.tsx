@@ -6,6 +6,7 @@ import {
   type ResultatTraitementTri,
 } from '@/lib/app/traiterListe';
 import { titreListeTriee } from '@/lib/domain/site';
+import { formaterValeurTotal } from '@/lib/extraction/nombres';
 import type { LigneListe, RangeeTotalListe } from '@/lib/domain/types';
 import { Apercu, type ColonneApercu } from './Apercu';
 import { Parcours, type ConfigParcours, type Detail } from './Parcours';
@@ -46,7 +47,7 @@ function piedTotal(total: RangeeTotalListe | null) {
             {total.libelle}
           </th>
           <td className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-right tabular-nums">
-            {total.valeur}
+            {formaterValeurTotal(total.valeur)}
           </td>
         </tr>
       </tfoot>
@@ -77,7 +78,7 @@ const CONFIG: ConfigParcours<DonneesTri> = {
     if (recapitulatif.totalValorisation !== null) {
       details.push({
         terme: recapitulatif.totalValorisation.libelle,
-        valeur: recapitulatif.totalValorisation.valeur,
+        valeur: formaterValeurTotal(recapitulatif.totalValorisation.valeur),
         testId: 'total-valorisation',
         numerique: true,
       });
