@@ -1,13 +1,16 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { genererListe } from '@/lib/app/traiterFichier';
-import { titreListe } from '@/lib/domain/site';
-import type { ResultatLecture } from '@/lib/domain/types';
+import type { ListeComptage } from '@/lib/generation/documentDbs';
 import { MESSAGES } from '@/lib/messages';
 
 export interface ActionsProps {
-  lecture: ResultatLecture;
+  /** Génère le PDF (appelé à chaque clic, pour dater la liste de l'instant, RG-13). */
+  generer: () => Promise<ListeComptage>;
+  /** Titre de l'onglet d'impression, identique à la métadonnée Title du PDF. */
+  titreDocument: string;
+  /** Libellé du bouton principal, ex. « Télécharger la liste de comptage ». */
+  libelleTelecharger: string;
   onRecommencer: () => void;
 }
 
@@ -24,7 +27,12 @@ const TYPE_PDF = 'application/pdf';
  * Boutons Télécharger / Imprimer / Traiter un autre fichier (US-08).
  * Le PDF est généré à chaque clic, avec la date de génération de l'instant (RG-13).
  */
-export function Actions({ lecture, onRecommencer }: ActionsProps) {
+export function Actions({
+  generer,
+  titreDocument,
+  libelleTelecharger,
+  onRecommencer,
+}: ActionsProps) {
   const [enCours, setEnCours] = useState<Action | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const urlsActives = useRef(new Set<string>());
@@ -60,12 +68,12 @@ export function Actions({ lecture, onRecommencer }: ActionsProps) {
     }
     if (onglet !== null) {
       // Même titre que le PDF (métadonnée Title), que l'onglet garde une fois le PDF affiché.
-      onglet.document.title = titreListe(lecture.entete);
+      onglet.document.title = titreDocument;
       onglet.document.body.textContent = 'Préparation de la liste de comptage…';
     }
     setEnCours(action);
     try {
-      const liste = await genererListe(lecture, { dateGeneration: new Date() });
+      const liste = await generer();
       const url = creerUrl(liste.octets);
       if (onglet !== null) {
         onglet.location.href = url;
@@ -98,7 +106,7 @@ export function Actions({ lecture, onRecommencer }: ActionsProps) {
           aria-busy={enCours === 'telecharger'}
         >
           <IconeTelecharger />
-          {enCours === 'telecharger' ? 'Préparation…' : 'Télécharger la liste de comptage'}
+          {enCours === 'telecharger' ? 'Préparation…' : libelleTelecharger}
         </button>
         <button
           type="button"

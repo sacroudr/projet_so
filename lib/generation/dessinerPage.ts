@@ -1,13 +1,13 @@
 import { rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { EnTeteInventaire, LigneComptage } from '../domain/types';
+import type { EnTeteInventaire, EnTeteListe, LigneComptage, LigneListe } from '../domain/types';
 import { formaterCentimes } from '../extraction/nombres';
 import {
-  BORNES_COLONNES,
   CADRE_COMPTAGE_SIGNATURE,
-  COLONNES,
   ENTETE,
   EPAISSEUR_TRAIT,
   FILTRES,
+  JEU_ECARTS,
+  JEU_TRI,
   PIED,
   TABLEAU,
   VALEUR_ECARTS,
@@ -16,6 +16,7 @@ import {
   type CleColonne,
   type Colonne,
   type Graisse,
+  type JeuColonnes,
   type PositionTexte,
   type Rectangle,
   type SegmentHorizontal,
@@ -66,6 +67,29 @@ export interface ContextePage {
    * « Valeur des écarts » à imprimer sous la dernière ligne (dernière page uniquement) ;
    * null ou absent : pas de rangée. La page doit alors compter au plus 39 lignes.
    */
+  valeurEcartsCentimes?: number | null;
+}
+
+/**
+ * Tout ce qu'imprime une page du gabarit DBS, quel que soit l'outil : en-tête, filtres,
+ * tableau (jeu de colonnes + texte de chaque cellule), pied. La demande 1 (`dessinerPage`)
+ * et la demande 2 (`dessinerPageTriee`) n'en diffèrent que par ces données.
+ */
+export interface ModelePage<L> {
+  numeroPage: number;
+  dateGeneration: string;
+  /** « Inventaire du … » tel quel. */
+  dateInventaire: string;
+  /** Texte complet « Listing n° … ». */
+  listing: string;
+  /** Lignes du bloc des filtres (au plus FILTRES.lignes.length). */
+  filtres: readonly string[];
+  piedGauche: string;
+  piedDroit: string;
+  jeu: JeuColonnes;
+  lignes: readonly L[];
+  texteCellule: (ligne: L, cle: CleColonne) => string;
+  /** Rangée « Valeur des écarts » (demande 1, dernière page) ; null ou absent : aucune. */
   valeurEcartsCentimes?: number | null;
 }
 
@@ -127,24 +151,25 @@ function traitVertical(page: PDFPage, segment: SegmentVertical): void {
 // Blocs du gabarit
 // ---------------------------------------------------------------------------
 
-function dessinerEnTete(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
+function dessinerEnTete<L>(page: PDFPage, modele: ModelePage<L>, polices: PolicesDessin): void {
   ecrire(page, ENTETE.dealer.texte, ENTETE.dealer.position, polices);
-  ecrire(page, contexte.dateGeneration, ENTETE.dateGeneration.position, polices);
+  ecrire(page, modele.dateGeneration, ENTETE.dateGeneration.position, polices);
   cadre(page, ENTETE.cadreTitre);
   ecrire(page, ENTETE.titre.texte, ENTETE.titre.position, polices);
-  ecrire(page, contexte.entete.dateInventaire, ENTETE.inventaire.position, polices);
-  // RG-11 : numéro de listing laissé vide, complété au stylo.
-  ecrire(page, ENTETE.listing.texte, ENTETE.listing.position, polices);
-  ecrire(page, `${ENTETE.page.prefixe}${contexte.numeroPage}`, ENTETE.page.position, polices);
+  ecrire(page, modele.dateInventaire, ENTETE.inventaire.position, polices);
+  ecrire(page, modele.listing, ENTETE.listing.position, polices);
+  ecrire(page, `${ENTETE.page.prefixe}${modele.numeroPage}`, ENTETE.page.position, polices);
 }
 
-function dessinerFiltres(page: PDFPage, polices: PolicesDessin): void {
+function dessinerFiltres(page: PDFPage, filtres: readonly string[], polices: PolicesDessin): void {
   cadre(page, FILTRES.cadre);
   traitHorizontal(page, FILTRES.separateur);
-  for (const ligne of FILTRES.lignes) {
+  filtres.forEach((texte, index) => {
+    const ligne = FILTRES.lignes[index];
+    if (ligne === undefined) return; // refusé en amont par dessinerPageDbs
     ecrire(
       page,
-      ligne.texte,
+      texte,
       {
         x: FILTRES.xTexte,
         y: ligne.y,
@@ -154,7 +179,7 @@ function dessinerFiltres(page: PDFPage, polices: PolicesDessin): void {
       },
       polices,
     );
-  }
+  });
 }
 
 function dessinerCadreComptage(page: PDFPage, polices: PolicesDessin): void {
@@ -177,10 +202,10 @@ function dessinerCadreComptage(page: PDFPage, polices: PolicesDessin): void {
  * demi-trait et séparateurs verticaux à (borne − demi-trait). Deux rangées voisines
  * ont donc deux traits horizontaux accolés (voir TABLEAU.retraitTrait).
  */
-function dessinerRangee(page: PDFPage, yBas: number, hauteur: number): void {
+function dessinerRangee(page: PDFPage, jeu: JeuColonnes, yBas: number, hauteur: number): void {
   const retrait = TABLEAU.retraitTrait;
   cadreRangee(page, TABLEAU.xGauche, TABLEAU.xDroite, yBas, hauteur);
-  for (const borne of BORNES_COLONNES.slice(1, -1)) {
+  for (const borne of jeu.bornes.slice(1, -1)) {
     traitVertical(page, { x: borne - retrait, y1: yBas, y2: yBas + hauteur });
   }
 }
@@ -197,10 +222,10 @@ function cadreRangee(
   cadre(page, { x: xGauche + retrait, y: yBas, largeur: xDroite - xGauche - 2 * retrait, hauteur });
 }
 
-function dessinerIntitules(page: PDFPage, polices: PolicesDessin): void {
+function dessinerIntitules(page: PDFPage, jeu: JeuColonnes, polices: PolicesDessin): void {
   const { enTete } = TABLEAU;
-  dessinerRangee(page, enTete.yBas, enTete.hauteur);
-  for (const colonne of COLONNES) {
+  dessinerRangee(page, jeu, enTete.yBas, enTete.hauteur);
+  for (const colonne of jeu.colonnes) {
     ecrire(
       page,
       colonne.intitule,
@@ -220,7 +245,7 @@ function dessinerIntitules(page: PDFPage, polices: PolicesDessin): void {
  * Texte d'une cellule (RG-07) : Qté compt remplie au format DBS (« 14,00 », « -1,00 »,
  * « 0,00 », jamais vide) ; Comptag reste vide, complété au stylo.
  */
-function texteCellule(ligne: LigneComptage, cle: CleColonne): string {
+function texteCelluleEcarts(ligne: LigneComptage, cle: CleColonne): string {
   switch (cle) {
     case 'fournisseur':
       return ligne.fournisseur;
@@ -239,6 +264,37 @@ function texteCellule(ligne: LigneComptage, cle: CleColonne): string {
       return '';
     case 'pmp':
       return formaterCentimes(ligne.pmpCentimes);
+    case 'qteTheo':
+    case 'pa':
+      return ''; // colonnes absentes de JEU_ECARTS
+  }
+}
+
+/**
+ * Texte d'une cellule de la liste triée (D2-03) : tout est repris tel que lu dans la liste
+ * DBS, Comptag et PA compris (« 1 374,80 » réimprimé à l'identique, jamais reformaté).
+ */
+function texteCelluleListe(ligne: LigneListe, cle: CleColonne): string {
+  switch (cle) {
+    case 'fournisseur':
+      return ligne.fournisseur;
+    case 'constructeur':
+      return ligne.constructeur;
+    case 'reference':
+      return ligne.reference;
+    case 'designation':
+      return ligne.designation;
+    case 'casier':
+      return ligne.casier;
+    case 'qteTheo':
+      return ligne.qteTheo; // modèle DBS seulement (JEU_MODELE_DBS) ; absente de JEU_TRI
+    case 'comptage':
+      return ligne.comptage;
+    case 'pa':
+      return ligne.pa;
+    case 'qteCompt':
+    case 'pmp':
+      return ''; // colonnes de la demande 1
   }
 }
 
@@ -256,18 +312,19 @@ function texteAjuste(texte: string, colonne: Colonne, police: PoliceDessin): str
   );
 }
 
-function dessinerLigne(
+function dessinerLigne<L>(
   page: PDFPage,
-  ligne: LigneComptage,
+  modele: ModelePage<L>,
+  ligne: L,
   index: number,
   polices: PolicesDessin,
 ): void {
   const { lignes } = TABLEAU;
   const yBas = yBasLigne(index);
-  dessinerRangee(page, yBas, lignes.hauteurCellule);
+  dessinerRangee(page, modele.jeu, yBas, lignes.hauteurCellule);
   const police = polices[lignes.graisse];
-  for (const colonne of COLONNES) {
-    const texte = texteAjuste(texteCellule(ligne, colonne.cle), colonne, police);
+  for (const colonne of modele.jeu.colonnes) {
+    const texte = texteAjuste(modele.texteCellule(ligne, colonne.cle), colonne, police);
     if (texte === '') continue;
     ecrire(
       page,
@@ -313,30 +370,105 @@ function dessinerValeurEcarts(
   );
 }
 
-function dessinerPied(page: PDFPage, entete: EnTeteInventaire, polices: PolicesDessin): void {
+function dessinerPied<L>(page: PDFPage, modele: ModelePage<L>, polices: PolicesDessin): void {
   traitHorizontal(page, PIED.trait);
-  ecrire(page, entete.piedGauche, PIED.gauche, polices);
-  ecrire(page, entete.piedDroit, PIED.droite, polices);
+  ecrire(page, modele.piedGauche, PIED.gauche, polices);
+  ecrire(page, modele.piedDroit, PIED.droite, polices);
 }
 
 /**
  * Dessine une page complète du gabarit DBS. Seules les lignes fournies sont
  * quadrillées : sur la dernière page, comme DBS, les rangées inutilisées ne sont pas tracées.
  */
-export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
-  const valeurEcarts = contexte.valeurEcartsCentimes ?? null;
+export function dessinerPageDbs<L>(
+  page: PDFPage,
+  modele: ModelePage<L>,
+  polices: PolicesDessin,
+): void {
+  const valeurEcarts = modele.valeurEcartsCentimes ?? null;
   // La rangée « Valeur des écarts » occupe une rangée du tableau.
-  const nbRangees = contexte.lignes.length + (valeurEcarts === null ? 0 : 1);
+  const nbRangees = modele.lignes.length + (valeurEcarts === null ? 0 : 1);
   if (nbRangees > TABLEAU.lignes.nombre) {
     throw new RangeError(`${nbRangees} rangées pour une page de ${TABLEAU.lignes.nombre} au plus`);
   }
-  dessinerEnTete(page, contexte, polices);
-  dessinerFiltres(page, polices);
-  dessinerCadreComptage(page, polices);
-  dessinerIntitules(page, polices);
-  contexte.lignes.forEach((ligne, index) => dessinerLigne(page, ligne, index, polices));
-  if (valeurEcarts !== null) {
-    dessinerValeurEcarts(page, contexte.lignes.length, valeurEcarts, polices);
+  if (modele.filtres.length > FILTRES.lignes.length) {
+    throw new RangeError(`${modele.filtres.length} filtres pour ${FILTRES.lignes.length} lignes`);
   }
-  dessinerPied(page, contexte.entete, polices);
+  dessinerEnTete(page, modele, polices);
+  dessinerFiltres(page, modele.filtres, polices);
+  dessinerCadreComptage(page, polices);
+  dessinerIntitules(page, modele.jeu, polices);
+  modele.lignes.forEach((ligne, index) => dessinerLigne(page, modele, ligne, index, polices));
+  if (valeurEcarts !== null) {
+    dessinerValeurEcarts(page, modele.lignes.length, valeurEcarts, polices);
+  }
+  dessinerPied(page, modele, polices);
+}
+
+/** Filtres fixes de la demande 1 (identiques au modèle DBS). */
+const FILTRES_ECARTS: readonly string[] = FILTRES.lignes.map((ligne) => ligne.texte);
+
+/** Page de la liste de comptage de la demande 1 (articles en écart, JEU_ECARTS). */
+export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
+  dessinerPageDbs(
+    page,
+    {
+      numeroPage: contexte.numeroPage,
+      dateGeneration: contexte.dateGeneration,
+      dateInventaire: contexte.entete.dateInventaire,
+      // RG-11 : numéro de listing laissé vide, complété au stylo.
+      listing: ENTETE.listing.texte,
+      filtres: FILTRES_ECARTS,
+      piedGauche: contexte.entete.piedGauche,
+      piedDroit: contexte.entete.piedDroit,
+      jeu: JEU_ECARTS,
+      lignes: contexte.lignes,
+      texteCellule: texteCelluleEcarts,
+      valeurEcartsCentimes: contexte.valeurEcartsCentimes,
+    },
+    polices,
+  );
+}
+
+/** Données d'une page de liste DBS (liste triée, ou liste d'entrée fabriquée pour les tests). */
+export interface ContextePageListe {
+  numeroPage: number;
+  entete: EnTeteListe;
+  dateGeneration: string;
+  /** Filtres imprimés (la liste triée remplace la 1re ligne, voir filtresListeTriee). */
+  filtres: readonly string[];
+  lignes: readonly LigneListe[];
+}
+
+/** « Listing n° 1 », ou « Listing n° » si la liste d'entrée n'avait pas de numéro. */
+export function texteListing(numero: string): string {
+  return numero === '' ? ENTETE.listing.texte : `${ENTETE.listing.texte} ${numero}`;
+}
+
+/**
+ * Page d'une liste DBS : par défaut la liste triée sans Qté théo. (JEU_TRI, D2-04) ;
+ * `jeu` = JEU_MODELE_DBS reproduit une liste d'entrée telle que l'exporte DBS.
+ */
+export function dessinerPageListe(
+  page: PDFPage,
+  contexte: ContextePageListe,
+  polices: PolicesDessin,
+  jeu: JeuColonnes = JEU_TRI,
+): void {
+  dessinerPageDbs(
+    page,
+    {
+      numeroPage: contexte.numeroPage,
+      dateGeneration: contexte.dateGeneration,
+      dateInventaire: contexte.entete.dateInventaire,
+      listing: texteListing(contexte.entete.numeroListing),
+      filtres: contexte.filtres,
+      piedGauche: contexte.entete.piedGauche,
+      piedDroit: contexte.entete.piedDroit,
+      jeu,
+      lignes: contexte.lignes,
+      texteCellule: texteCelluleListe,
+    },
+    polices,
+  );
 }

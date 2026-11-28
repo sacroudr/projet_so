@@ -93,3 +93,68 @@ export interface ResultatLecture {
   valeurEcartsCentimes: number | null;
   diagnostic: DiagnosticLecture;
 }
+
+// ---------------------------------------------------------------------------
+// Demande 2 : tri d'une « Liste de comptage » DBS
+// ---------------------------------------------------------------------------
+
+/** En-tête et pied de page lus dans une « Liste de comptage » DBS. */
+export interface EnTeteListe {
+  /** « Inventaire du … » tel qu'affiché, préfixe compris, identique sur toutes les pages. */
+  dateInventaire: string;
+  /** Numéro qui suit « Listing n° » (« 1 ») ; chaîne vide s'il est absent. */
+  numeroListing: string;
+  /** Lignes du bloc des filtres, dans l'ordre (la 1re est le critère de tri DBS). */
+  filtres: string[];
+  /** Pied de page gauche, repris tel quel (société - site - utilisateur). */
+  piedGauche: string;
+  /** Pied de page droit, repris tel quel ; chaîne vide si absent (cas du modèle DBS). */
+  piedDroit: string;
+}
+
+/**
+ * Une ligne d'une « Liste de comptage » DBS. Les textes sont repris tels quels (coupes DBS
+ * comprises) ; Qté théo., Comptag et PA gardent aussi leur texte d'origine, réimprimé à
+ * l'identique, la valeur numérique ne servant qu'au contrôle de bonne lecture.
+ */
+export interface LigneListe {
+  /** Numéro de page (1-based) du PDF source. */
+  page: number;
+  fournisseur: string;
+  constructeur: string;
+  reference: string;
+  designation: string;
+  /** Casier ; chaîne vide si absent. */
+  casier: string;
+  /** Qté théo. telle qu'affichée (« -1,00 ») ; absente de la liste triée (D2-04). */
+  qteTheo: string;
+  /** Comptag tel qu'affiché (vide en général). */
+  comptage: string;
+  /** PA tel qu'affiché (« 1 374,80 »). */
+  pa: string;
+  /** Texte brut de la ligne, pour les messages d'anomalie. */
+  texteBrut: string;
+}
+
+/** Constats de lecture d'une liste de comptage (contrôle de complétude). */
+export interface DiagnosticListe {
+  /** Pages titrées « LISTE DE COMPTAGE » lues. */
+  pagesListe: number[];
+  /** Pages d'un autre document, ignorées. */
+  pagesIgnorees: number[];
+  /** Textes « Inventaire du … » distincts. */
+  datesInventaire: string[];
+  /**
+   * Rangées du tableau comptées indépendamment des lignes lues : rangées tracées (cadres
+   * des cellules) quand le PDF livre ses traits, sinon bandes de texte du tableau.
+   */
+  nbRangeesTableau: number;
+}
+
+/** Résultat complet de la lecture d'une « Liste de comptage ». */
+export interface ResultatLectureListe {
+  entete: EnTeteListe;
+  lignes: LigneListe[];
+  anomalies: Anomalie[];
+  diagnostic: DiagnosticListe;
+}

@@ -217,7 +217,10 @@ function lirePage(page: PageTexte): LecturePage {
  */
 export function lireEcarts(pages: readonly PageTexte[]): ResultatLecture {
   verifierTextePresent(pages);
-  if (pages.some(estPageListeComptage)) throw erreurPasEtatEcarts();
+  // Une liste de comptage s'est trompée d'onglet : même message, avec renvoi vers le tri (D2-10).
+  if (pages.some(estPageListeComptage)) {
+    throw new ErreurLecture('pasEtatEcarts', MESSAGES.pasEtatEcarts, 'triListe');
+  }
   const pagesEcarts = filtrerPagesEcarts(pages);
   if (pagesEcarts.length === 0) throw erreurPasEtatEcarts();
 

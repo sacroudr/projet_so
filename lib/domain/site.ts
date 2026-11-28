@@ -19,6 +19,8 @@ const NB_SEGMENTS_MIN = 4;
 const MOTIF_NUMERO_SITE = /^\d+$/;
 
 const PREFIXE_FICHIER = 'liste_de_comptage';
+/** Liste de comptage triée (demande 2, D2-09). */
+const PREFIXE_FICHIER_TRIE = 'liste_de_comptage_triee';
 const EXTENSION_PDF = '.pdf';
 /** Signes diacritiques combinants (après décomposition NFD) : é → e, Ç → C. */
 const DIACRITIQUES = /\p{M}+/gu;
@@ -51,12 +53,25 @@ function versSegmentFichier(texte: string): string {
  * Titre du document = nom du fichier sans extension : `liste_de_comptage_<SITE>`
  * (ex. `liste_de_comptage_AMIENS_DURY`), ou `liste_de_comptage` si le site est vide.
  */
-export function titreListe(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
+export function titreListe(
+  entete: Pick<EnTeteInventaire, 'piedGauche'>,
+  prefixe: string = PREFIXE_FICHIER,
+): string {
   const site = versSegmentFichier(extraireSite(entete.piedGauche));
-  return site === '' ? PREFIXE_FICHIER : `${PREFIXE_FICHIER}_${site}`;
+  return site === '' ? prefixe : `${prefixe}_${site}`;
 }
 
 /** Nom du fichier téléchargé : `liste_de_comptage_<SITE>.pdf`. */
 export function nomFichierSortie(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
   return `${titreListe(entete)}${EXTENSION_PDF}`;
+}
+
+/** Titre de la liste triée (demande 2) : `liste_de_comptage_triee_<SITE>`, ou `liste_de_comptage_triee`. */
+export function titreListeTriee(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
+  return titreListe(entete, PREFIXE_FICHIER_TRIE);
+}
+
+/** Nom du fichier de la liste triée : `liste_de_comptage_triee_<SITE>.pdf` (D2-09). */
+export function nomFichierListeTriee(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
+  return `${titreListeTriee(entete)}${EXTENSION_PDF}`;
 }

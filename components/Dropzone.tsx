@@ -5,6 +5,10 @@ import { forwardRef, useEffect, useRef, useState, type DragEvent } from 'react';
 export interface DropzoneProps {
   /** Fichiers déposés ou choisis (le contrôle « un seul fichier » est fait par l'appelant). */
   onFichiers: (fichiers: File[]) => void;
+  /** Invite principale, ex. « Glissez-déposez ici l’état « Ecarts d’inventaire » ». */
+  invite: string;
+  /** Nom accessible du champ fichier, ex. « Fichier PDF « Ecarts d’inventaire » ». */
+  libelleFichier: string;
   desactive?: boolean;
 }
 
@@ -19,7 +23,7 @@ function contientFichiers(evenement: DragEvent | globalThis.DragEvent): boolean 
  * La ref transmise pointe vers ce bouton (retour du focus après « Traiter un autre fichier »).
  */
 export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dropzone(
-  { onFichiers, desactive = false },
+  { onFichiers, invite, libelleFichier, desactive = false },
   refBouton,
 ) {
   const refInput = useRef<HTMLInputElement>(null);
@@ -84,9 +88,7 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
       <IconeDocument />
       <div className="pointer-events-none flex flex-col gap-1">
         <p className="text-lg font-semibold text-slate-900">
-          {survol
-            ? 'Relâchez pour déposer le fichier'
-            : 'Glissez-déposez ici l’état « Ecarts d’inventaire »'}
+          {survol ? 'Relâchez pour déposer le fichier' : invite}
         </p>
         <p className="text-slate-600">
           Un seul fichier PDF exporté de Dealer Business, 10 Mo maximum.
@@ -110,7 +112,7 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
         ref={refInput}
         type="file"
         accept="application/pdf"
-        aria-label="Fichier PDF « Ecarts d’inventaire »"
+        aria-label={libelleFichier}
         tabIndex={-1}
         className="sr-only"
         disabled={desactive}

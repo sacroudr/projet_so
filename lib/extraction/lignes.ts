@@ -28,6 +28,8 @@ const COLONNES_ESPACES_EN_TETE: ReadonlySet<NomColonne> = new Set<NomColonne>([
   'designation',
   'localisation',
   'famille',
+  // Liste de comptage (demande 2) : Casier est l'équivalent de Localisation.
+  'casier',
 ]);
 
 export interface Bande {

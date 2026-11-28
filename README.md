@@ -1,6 +1,6 @@
 # Liste de comptage
 
-> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS.
+> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), ou trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2).
 
 ## Overview
 
@@ -8,7 +8,8 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Périmètre fonctionnel** : `../docs/requirements.md` · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
+- **Deux outils**, reliés par une barre de navigation : « Écarts → Liste de comptage » (`/`) et « Trier une liste de comptage » (`/tri-liste`).
+- **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack
 
@@ -70,26 +71,29 @@ Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`
 | `npm run format` | Prettier |
 | `npx tsx scripts/generer-attendus.ts` | régénère les fichiers d'or `tests/attendus/*.json` (à revérifier à la main) |
 | `npx tsx scripts/generer-exemples.ts` | génère les listes des exemples dans `../sorties/` sous leur nom réel (`liste_de_comptage_<SITE>.pdf`, anciens PDF du script supprimés ; date fixe 26/11/2026 14:30) |
+| `npx tsx scripts/generer-exemples-tri.ts` | demande 2 : fabrique les listes mélangées à partir de `modele.pdf` (fixtures `tests/fixtures/liste_melangee*.pdf`) et les listes triées dans `../sorties/demande2/` (date fixe 28/11/2026 14:30) |
 | `npx tsx scripts/rendre-apercus.ts` | rend des pages PDF en PNG : `<dossier> <pdf>:<page\|last>[:nom] …` |
 
 ## Structure
 
 ```
-app/                  layout (lang="fr", noindex), page unique, Tailwind (globals.css)
-components/           composants client : Parcours (écran), Dropzone, Apercu, Anomalies, Actions
+app/                  layout (barre de navigation, lang="fr", noindex), page « / », page « /tri-liste », Tailwind
+components/           Navbar, CadrePage, Parcours (générique) + ParcoursEcarts / ParcoursTri, Dropzone, Apercu, Anomalies, Actions
 lib/                  logique pure, testable sans navigateur
-  app/                traiterFichier.ts : orchestration (dépôt → lecture → contrôles → tri → PDF)
+  app/                traiterFichier.ts (parcours commun + demande 1), traiterListe.ts (demande 2), outils.ts
   domain/             types.ts, mapping.ts, tri.ts
-  extraction/         lecture pdf.js : chargerPdf, pages, colonnes, lignes, nombres, lireEcarts
-  validation/         controles.ts : contrôles de cohérence
-  generation/         gabarit.ts (coordonnées DBS), dessinerPage.ts, genererListeComptage.ts
+  extraction/         lecture pdf.js : chargerPdf, pages, colonnes (profils), lignes, nombres, lireEcarts, lireListeComptage
+  validation/         controles.ts, controlesListe.ts : contrôles de cohérence
+  generation/         gabarit.ts (coordonnées et jeux de colonnes DBS), dessinerPage.ts, documentDbs.ts,
+                      genererListeComptage.ts, genererListeTriee.ts
   messages.ts         textes d'erreur affichés (français)
   erreurs.ts          classes d'erreur (ErreurLecture, FormatInvalideError)
 public/               fonts/ (Arimo, licence OFL), robots.txt, pdf.worker.min.mjs (généré)
 scripts/              copier-worker.mjs, mesurer-gabarit.ts, generer-attendus.ts,
                       generer-exemples.ts, rendre-apercus.ts, mesures-modele.json
 tests/
-  fixtures/           exemple1-3.pdf (états d'écarts), modele.pdf (liste de comptage DBS)
+  fixtures/           exemple1-3.pdf (états d'écarts), modele.pdf (liste de comptage DBS),
+                      liste_melangee.pdf / liste_melangee_2p.pdf (listes mélangées fabriquées)
   attendus/           fichiers d'or JSON (exemple1-3)
   unit/               *.test.ts (Vitest)
   e2e/                *.spec.ts (Playwright)
@@ -112,7 +116,7 @@ Le flux de bout en bout (dépôt, lecture, contrôles, tri, génération, télé
 ```bash
 npm test                  # unitaires : mapping, tri, contrôles, extraction, génération, robustesse
 npm run build             # requis avant les tests de bout en bout
-npm run test:e2e          # parcours, sécurité et robustesse, à 1280×800 et 2560×1440
+npm run test:e2e          # parcours, sécurité, robustesse, navigation, tri de liste, à 1280×800 et 2560×1440
 npm run typecheck && npm run lint
 ```
 

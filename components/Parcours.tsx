@@ -1,37 +1,75 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import Link from 'next/link';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
+import { OUTILS } from '@/lib/app/outils';
 import {
   formaterRecapitulatif,
-  traiterFichiers,
+  type OptionsTraitement,
   type Recapitulatif,
-  type ResultatTraitement,
+  type ResultatTraitementDe,
 } from '@/lib/app/traiterFichier';
-import type { Anomalie, LigneComptage, ResultatLecture } from '@/lib/domain/types';
-import { formaterCentimes } from '@/lib/extraction/nombres';
+import type { Anomalie } from '@/lib/domain/types';
+import type { ListeComptage } from '@/lib/generation/documentDbs';
+import { RENVOIS, type Outil } from '@/lib/messages';
 import { Actions } from './Actions';
 import { Anomalies } from './Anomalies';
-import { Apercu } from './Apercu';
 import { Dropzone } from './Dropzone';
 
-type Etat =
+/** Données de succès d'un outil, telles que renvoyées par son traitement. */
+export type SuccesDe<T extends object> = Extract<ResultatTraitementDe<T>, { statut: 'succes' }>;
+
+/** Une ligne du bloc d'informations du résultat (Inventaire, Site…). */
+export interface Detail {
+  terme: string;
+  valeur: string;
+  testId?: string;
+  numerique?: boolean;
+}
+
+/**
+ * Ce qui distingue un outil d'un autre dans le parcours commun : traitement, textes,
+ * informations affichées, génération du PDF et aperçu. Tout le reste (dépôt, progression,
+ * erreurs, anomalies, focus, annonces) est partagé.
+ */
+export interface ConfigParcours<T extends object> {
+  traiter: (fichiers: File[], options: OptionsTraitement) => Promise<ResultatTraitementDe<T>>;
+  depot: { invite: string; libelleFichier: string };
+  titreSucces: string;
+  recapitulatif: (
+    succes: SuccesDe<T>,
+  ) => Pick<Recapitulatif, 'nbArticles' | 'nbSansCasier' | 'nbPages'>;
+  details: (succes: SuccesDe<T>) => readonly Detail[];
+  actions: (succes: SuccesDe<T>) => {
+    generer: () => Promise<ListeComptage>;
+    titreDocument: string;
+    libelleTelecharger: string;
+  };
+  apercu: (succes: SuccesDe<T>) => ReactNode;
+}
+
+type Etat<T extends object> =
   | { etape: 'accueil' }
   | { etape: 'lecture'; nomFichier: string; pageLue: number; totalPages: number | null }
-  | { etape: 'erreur'; nomFichier: string; message: string }
+  | { etape: 'erreur'; nomFichier: string; message: string; renvoi?: Outil }
   | { etape: 'anomalies'; nomFichier: string; message: string; anomalies: Anomalie[] }
-  | {
-      etape: 'succes';
-      nomFichier: string;
-      lecture: ResultatLecture;
-      lignes: LigneComptage[];
-      recapitulatif: Recapitulatif;
-      avertissements: Anomalie[];
-    };
+  | { etape: 'succes'; nomFichier: string; succes: SuccesDe<T> };
 
-function versEtat(nomFichier: string, resultat: ResultatTraitement): Etat {
+function versEtat<T extends object>(
+  nomFichier: string,
+  resultat: ResultatTraitementDe<T>,
+): Etat<T> {
   switch (resultat.statut) {
     case 'succes':
-      return { etape: 'succes', nomFichier, ...resultat };
+      return { etape: 'succes', nomFichier, succes: resultat as SuccesDe<T> };
     case 'anomalies':
       return {
         etape: 'anomalies',
@@ -40,12 +78,17 @@ function versEtat(nomFichier: string, resultat: ResultatTraitement): Etat {
         anomalies: resultat.anomalies,
       };
     case 'erreur':
-      return { etape: 'erreur', nomFichier, message: resultat.message };
+      return {
+        etape: 'erreur',
+        nomFichier,
+        message: resultat.message,
+        ...(resultat.renvoi === undefined ? {} : { renvoi: resultat.renvoi }),
+      };
   }
 }
 
 /** Texte annoncé par la région aria-live (l'erreur, elle, est annoncée par role="alert"). */
-function annonce(etat: Etat): string {
+function annonce<T extends object>(etat: Etat<T>, config: ConfigParcours<T>): string {
   switch (etat.etape) {
     case 'accueil':
       return '';
@@ -54,35 +97,38 @@ function annonce(etat: Etat): string {
         ? 'Ouverture du fichier…'
         : `Lecture de la page ${etat.pageLue} sur ${etat.totalPages}`;
     case 'succes':
-      return `Liste prête : ${formaterRecapitulatif(etat.recapitulatif)}.`;
+      return `Liste prête : ${formaterRecapitulatif(config.recapitulatif(etat.succes))}.`;
     default:
       return '';
   }
 }
 
-/** Écran unique : dépôt → lecture → erreur, anomalies ou aperçu + actions. */
-export function Parcours() {
-  const [etat, setEtat] = useState<Etat>({ etape: 'accueil' });
+/** Parcours d'un outil : dépôt → lecture → erreur, anomalies ou aperçu + actions. */
+export function Parcours<T extends object>({ config }: { config: ConfigParcours<T> }) {
+  const [etat, setEtat] = useState<Etat<T>>({ etape: 'accueil' });
   // Ignore le résultat d'un traitement abandonné (« Traiter un autre fichier »).
   const traitementCourant = useRef(0);
   const refTitreResultat = useRef<HTMLHeadingElement>(null);
   const refBoutonChoisir = useRef<HTMLButtonElement>(null);
   const focusApresReset = useRef(false);
 
-  const traiter = useCallback(async (fichiers: File[]) => {
-    const numero = ++traitementCourant.current;
-    const nomFichier =
-      fichiers.length === 1 ? (fichiers[0]?.name ?? '') : `${fichiers.length} fichiers`;
-    setEtat({ etape: 'lecture', nomFichier, pageLue: 0, totalPages: null });
-    const resultat = await traiterFichiers(fichiers, {
-      surProgression: (pageLue, totalPages) => {
-        if (numero === traitementCourant.current) {
-          setEtat({ etape: 'lecture', nomFichier, pageLue, totalPages });
-        }
-      },
-    });
-    if (numero === traitementCourant.current) setEtat(versEtat(nomFichier, resultat));
-  }, []);
+  const traiter = useCallback(
+    async (fichiers: File[]) => {
+      const numero = ++traitementCourant.current;
+      const nomFichier =
+        fichiers.length === 1 ? (fichiers[0]?.name ?? '') : `${fichiers.length} fichiers`;
+      setEtat({ etape: 'lecture', nomFichier, pageLue: 0, totalPages: null });
+      const resultat = await config.traiter(fichiers, {
+        surProgression: (pageLue, totalPages) => {
+          if (numero === traitementCourant.current) {
+            setEtat({ etape: 'lecture', nomFichier, pageLue, totalPages });
+          }
+        },
+      });
+      if (numero === traitementCourant.current) setEtat(versEtat(nomFichier, resultat));
+    },
+    [config],
+  );
 
   const recommencer = useCallback(() => {
     traitementCourant.current++;
@@ -103,7 +149,7 @@ export function Parcours() {
   return (
     <>
       <p role="status" aria-live="polite" className="sr-only">
-        {annonce(etat)}
+        {annonce(etat, config)}
       </p>
 
       {(etat.etape === 'accueil' || etat.etape === 'lecture') && (
@@ -112,7 +158,12 @@ export function Parcours() {
             Dépôt du fichier
           </h2>
           {etat.etape === 'accueil' ? (
-            <Dropzone ref={refBoutonChoisir} onFichiers={(f) => void traiter(f)} />
+            <Dropzone
+              ref={refBoutonChoisir}
+              invite={config.depot.invite}
+              libelleFichier={config.depot.libelleFichier}
+              onFichiers={(f) => void traiter(f)}
+            />
           ) : (
             <Progression {...etat} />
           )}
@@ -131,12 +182,18 @@ export function Parcours() {
               Fichier refusé
             </h2>
             <p>{etat.message}</p>
+            {etat.renvoi !== undefined && <p>{RENVOIS[etat.renvoi]}</p>}
             <NomFichier nom={etat.nomFichier} />
           </div>
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <button type="button" className="bouton bouton-principal" onClick={recommencer}>
               Choisir un autre fichier
             </button>
+            {etat.renvoi !== undefined && (
+              <Link href={OUTILS[etat.renvoi].href} className="bouton bouton-secondaire">
+                Aller à « {OUTILS[etat.renvoi].libelle} »
+              </Link>
+            )}
           </div>
         </section>
       )}
@@ -146,7 +203,12 @@ export function Parcours() {
       )}
 
       {etat.etape === 'succes' && (
-        <Succes etat={etat} refTitre={refTitreResultat} onRecommencer={recommencer} />
+        <Succes
+          etat={etat}
+          config={config}
+          refTitre={refTitreResultat}
+          onRecommencer={recommencer}
+        />
       )}
     </>
   );
@@ -156,7 +218,11 @@ function NomFichier({ nom }: { nom: string }) {
   return <p className="text-sm break-all opacity-80">Fichier : {nom}</p>;
 }
 
-function Progression({ nomFichier, pageLue, totalPages }: Extract<Etat, { etape: 'lecture' }>) {
+function Progression({
+  nomFichier,
+  pageLue,
+  totalPages,
+}: Extract<Etat<object>, { etape: 'lecture' }>) {
   const libelle =
     totalPages === null
       ? 'Ouverture du fichier…'
@@ -205,7 +271,7 @@ function EcranAnomalies({
   refTitre,
   onRecommencer,
 }: {
-  etat: Extract<Etat, { etape: 'anomalies' }>;
+  etat: Extract<Etat<object>, { etape: 'anomalies' }>;
   refTitre: RefObject<HTMLHeadingElement | null>;
   onRecommencer: () => void;
 }) {
@@ -243,16 +309,20 @@ function EcranAnomalies({
   );
 }
 
-function Succes({
+function Succes<T extends object>({
   etat,
+  config,
   refTitre,
   onRecommencer,
 }: {
-  etat: Extract<Etat, { etape: 'succes' }>;
+  etat: Extract<Etat<T>, { etape: 'succes' }>;
+  config: ConfigParcours<T>;
   refTitre: RefObject<HTMLHeadingElement | null>;
   onRecommencer: () => void;
 }) {
-  const { recapitulatif, avertissements } = etat;
+  const { succes } = etat;
+  const { avertissements } = succes;
+  const actions = config.actions(succes);
   return (
     <section aria-labelledby="titre-resultat" className="flex flex-1 flex-col gap-5">
       <div className="flex flex-col gap-5 rounded-lg border border-slate-300 bg-white p-6">
@@ -264,37 +334,37 @@ function Succes({
               tabIndex={-1}
               className="text-2xl font-bold tracking-tight"
             >
-              Liste de comptage prête
+              {config.titreSucces}
             </h2>
             <p
               data-testid="recapitulatif"
               className="text-lg font-medium text-slate-800 tabular-nums"
             >
-              {formaterRecapitulatif(recapitulatif)}
+              {formaterRecapitulatif(config.recapitulatif(succes))}
             </p>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-slate-500">Inventaire</dt>
-            <dd data-testid="date-inventaire" className="font-medium">
-              {recapitulatif.dateInventaire.replace(/^Inventaire du\s*/i, '')}
-            </dd>
-            <dt className="text-slate-500">Site</dt>
-            <dd data-testid="site" className="font-medium break-words">
-              {recapitulatif.site}
-            </dd>
-            {recapitulatif.valeurEcartsCentimes !== null && (
-              <>
-                <dt className="text-slate-500">Valeur des écarts</dt>
-                <dd data-testid="valeur-ecarts" className="font-medium tabular-nums">
-                  {formaterCentimes(recapitulatif.valeurEcartsCentimes)}
+            {config.details(succes).map((detail) => (
+              <Fragment key={detail.terme}>
+                <dt className="text-slate-500">{detail.terme}</dt>
+                <dd
+                  data-testid={detail.testId}
+                  className={`font-medium break-words ${detail.numerique ? 'tabular-nums' : ''}`}
+                >
+                  {detail.valeur}
                 </dd>
-              </>
-            )}
+              </Fragment>
+            ))}
             <dt className="text-slate-500">Fichier</dt>
             <dd className="break-all text-slate-700">{etat.nomFichier}</dd>
           </dl>
         </div>
-        <Actions lecture={etat.lecture} onRecommencer={onRecommencer} />
+        <Actions
+          generer={actions.generer}
+          titreDocument={actions.titreDocument}
+          libelleTelecharger={actions.libelleTelecharger}
+          onRecommencer={onRecommencer}
+        />
       </div>
 
       {avertissements.length > 0 && (
@@ -313,7 +383,7 @@ function Succes({
         <h3 className="text-base font-semibold text-slate-800">
           Aperçu, dans l’ordre d’impression
         </h3>
-        <Apercu lignes={etat.lignes} valeurEcartsCentimes={recapitulatif.valeurEcartsCentimes} />
+        {config.apercu(succes)}
       </div>
     </section>
   );

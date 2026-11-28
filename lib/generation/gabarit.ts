@@ -269,7 +269,10 @@ export type CleColonne =
   | 'casier'
   | 'qteCompt'
   | 'comptage'
-  | 'pmp';
+  | 'pmp'
+  // Liste de comptage DBS (modèle et demande 2)
+  | 'qteTheo'
+  | 'pa';
 
 export interface Colonne {
   cle: CleColonne;
@@ -310,9 +313,12 @@ const LARGEUR_UTILE_DESIGNATION = 147.4;
 const MARGE_TEXTE_DROITE = 2.83;
 const MARGE_TEXTE_GAUCHE_NUMERIQUE = 2.6;
 
-function bornes(index: number): { xGauche: number; xDroite: number; largeur: number } {
-  const xGauche = BORNES_COLONNES[index] ?? Number.NaN;
-  const xDroite = BORNES_COLONNES[index + 1] ?? Number.NaN;
+function bornes(
+  index: number,
+  grille: readonly number[] = BORNES_COLONNES,
+): { xGauche: number; xDroite: number; largeur: number } {
+  const xGauche = grille[index] ?? Number.NaN;
+  const xDroite = grille[index + 1] ?? Number.NaN;
   return { xGauche, xDroite, largeur: Math.round((xDroite - xGauche) * 100) / 100 };
 }
 
@@ -322,8 +328,9 @@ function colonneGauche(
   intitule: string,
   xTexte: number,
   largeurUtile?: number,
+  grille: readonly number[] = BORNES_COLONNES,
 ): Colonne {
-  const b = bornes(index);
+  const b = bornes(index, grille);
   return {
     cle,
     intitule,
@@ -335,8 +342,14 @@ function colonneGauche(
   };
 }
 
-function colonneDroite(index: number, cle: CleColonne, intitule: string, xTexte?: number): Colonne {
-  const b = bornes(index);
+function colonneDroite(
+  index: number,
+  cle: CleColonne,
+  intitule: string,
+  xTexte?: number,
+  grille: readonly number[] = BORNES_COLONNES,
+): Colonne {
+  const b = bornes(index, grille);
   const fin = xTexte ?? Math.round((b.xDroite - MARGE_TEXTE_DROITE) * 100) / 100;
   return {
     cle,
@@ -363,6 +376,70 @@ export const COLONNES: readonly Colonne[] = [
   colonneDroite(6, 'comptage', 'Comptag'),
   colonneDroite(7, 'pmp', 'PMP', 564.2),
 ];
+
+/** Grille et colonnes d'un tableau du gabarit (bornes : n + 1 abscisses pour n colonnes). */
+export interface JeuColonnes {
+  bornes: readonly number[];
+  colonnes: readonly Colonne[];
+}
+
+/** Demande 1 : liste des articles en écart (Qté compt remplie, PMP). */
+export const JEU_ECARTS: JeuColonnes = { bornes: BORNES_COLONNES, colonnes: COLONNES };
+
+/** Début du texte Casier mesuré dans le modèle (365,43 pt), relatif à sa borne gauche (128 mm). */
+const DECALAGE_TEXTE_CASIER = 365.43 - mm(128);
+/** Fin des PA du modèle (comme celle des PMP). */
+const X_FIN_PRIX = 564.2;
+/** Largeur (mm) de la colonne « Qté théo. » du modèle, rendue à Désignation en demande 2. */
+const LARGEUR_QTE_THEO_MM = 15;
+
+/**
+ * Modèle DBS tel qu'exporté (tests/fixtures/modele.pdf) : Fournis. · Constr. · Référence ·
+ * Désignation · Casier · Qté théo. · Comptag · PA, sur la même grille que la demande 1.
+ * Sert à fabriquer des listes d'entrée réalistes (tests, exemples), jamais à une sortie.
+ */
+export const JEU_MODELE_DBS: JeuColonnes = {
+  bornes: BORNES_COLONNES,
+  colonnes: [
+    ...COLONNES.slice(0, 5),
+    colonneDroite(5, 'qteTheo', 'Qté théo.', 476.23),
+    colonneDroite(6, 'comptage', 'Comptag'),
+    colonneDroite(7, 'pa', 'PA', X_FIN_PRIX),
+  ],
+};
+
+/**
+ * Demande 2 (D2-04) : liste triée SANS « Qté théo. ». Ses 15 mm sont rendus à Désignation
+ * (53 → 68 mm) ; Casier garde sa largeur (26 mm) et se décale d'autant ; Fournis., Constr.,
+ * Référence, Comptag et PA gardent leurs bornes. Grille : 10 | 26 | 42 | 75 | 143 | 169 | 184 | 200.
+ */
+const BORNES_TRI_MM = [10, 26, 42, 75, 75 + 53 + LARGEUR_QTE_THEO_MM, 169, 184, 200] as const;
+const BORNES_TRI: readonly number[] = BORNES_TRI_MM.map(mm);
+
+export const JEU_TRI: JeuColonnes = {
+  bornes: BORNES_TRI,
+  colonnes: [
+    ...COLONNES.slice(0, 3),
+    colonneGauche(
+      3,
+      'designation',
+      'Désignation',
+      COLONNES[3]?.xTexte ?? Number.NaN,
+      LARGEUR_UTILE_DESIGNATION + mm(LARGEUR_QTE_THEO_MM),
+      BORNES_TRI,
+    ),
+    colonneGauche(
+      4,
+      'casier',
+      'Casier',
+      Math.round(((BORNES_TRI[4] ?? Number.NaN) + DECALAGE_TEXTE_CASIER) * 100) / 100,
+      undefined,
+      BORNES_TRI,
+    ),
+    colonneDroite(5, 'comptage', 'Comptag', undefined, BORNES_TRI),
+    colonneDroite(6, 'pa', 'PA', X_FIN_PRIX, BORNES_TRI),
+  ],
+};
 
 /**
  * Pas vertical d'une ligne : 5 mm exactement (mesuré 14,17 pt). Non arrondi :

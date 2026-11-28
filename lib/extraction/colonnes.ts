@@ -16,7 +16,11 @@ export type NomColonne =
   | 'qteStock'
   | 'ecart'
   | 'pmp'
-  | 'montantEcart';
+  | 'montantEcart'
+  // Liste de comptage DBS (demande 2)
+  | 'casier'
+  | 'comptage'
+  | 'pa';
 
 export interface Colonne {
   nom: NomColonne;
@@ -42,6 +46,9 @@ export const INTITULES_DBS: Readonly<Record<NomColonne, string>> = {
   ecart: 'Ecart',
   pmp: 'PMP',
   montantEcart: 'Mont. Ecart',
+  casier: 'Casier',
+  comptage: 'Comptag',
+  pa: 'PA',
 };
 
 /** Intitulés reconnus (après normalisation : minuscules, sans accents ni points). */
@@ -90,6 +97,29 @@ export const COLONNES_NUMERIQUES: ReadonlySet<NomColonne> = new Set<NomColonne>(
   'montantEcart',
 ]);
 
+/**
+ * Description d'un tableau DBS à lire (état d'écarts, liste de comptage) : la mécanique de
+ * repérage (intitulés, traits verticaux, mode dégradé) est commune, seuls changent les
+ * intitulés reconnus, les colonnes numériques et la façon de reconnaître une ligne article.
+ */
+export interface ProfilTableau {
+  /** Intitulés reconnus, après normalisation (minuscules, sans accents ni points). */
+  libelles: Readonly<Record<string, NomColonne>>;
+  /** Colonnes alignées à droite (affectation des morceaux par leur bord droit). */
+  numeriques: ReadonlySet<NomColonne>;
+  /** Intitulés qui, présents ensemble sur une bande, désignent la ligne d'intitulés. */
+  reperesEntete: readonly NomColonne[];
+  /** Colonnes obligatoires sur chaque page du tableau. */
+  obligatoires: readonly NomColonne[];
+  /** Intitulés tels qu'imprimés par DBS, pour les messages destinés à l'utilisateur. */
+  intitules: Readonly<Record<NomColonne, string>>;
+  /**
+   * Mode dégradé : bande observée pour déduire les bornes des colonnes (ligne article
+   * probable), avant même de connaître les colonnes.
+   */
+  estBandeArticle: (bande: Bande) => boolean;
+}
+
 /** Deux traits plus proches que cela (pt) sont le même bord. */
 const FUSION_TRAITS = 0.5;
 /** Marge (pt) entre un intitulé et le trait qui le borde. */
@@ -100,6 +130,16 @@ const FUSION_ALIGNEMENTS = 0.5;
 const MARGE_DONNEES = 1;
 /** Début d'une date `jj/mm/aaaa` : repère des lignes articles avant même de connaître les colonnes. */
 const MOTIF_DEBUT_DATE = /^\d{2}\/\d{2}\/\d{4}/;
+
+/** Tableau de l'état « Ecarts d'inventaire » (demande 1) : comportement historique. */
+export const PROFIL_ECARTS: ProfilTableau = {
+  libelles: LIBELLES,
+  numeriques: COLONNES_NUMERIQUES,
+  reperesEntete: ['fournisseur', 'reference'],
+  obligatoires: COLONNES_OBLIGATOIRES,
+  intitules: INTITULES_DBS,
+  estBandeArticle: (bande) => bande.elements.some((e) => MOTIF_DEBUT_DATE.test(e.texte.trim())),
+};
 
 /**
  * Origine des bornes : « traits » (exactes, lues dans le PDF) ou « donnees » (mode dégradé,
@@ -114,16 +154,19 @@ export interface EnteteTableau {
   mode: ModeBornes;
 }
 
-function nomColonne(element: ElementTexte): NomColonne | null {
-  return LIBELLES[normaliserLibelle(element.texte)] ?? null;
+function nomColonne(element: ElementTexte, profil: ProfilTableau): NomColonne | null {
+  return profil.libelles[normaliserLibelle(element.texte)] ?? null;
 }
 
-/** La ligne d'intitulés est la bande qui contient à la fois « Fournisseur » et « Référence ». */
-function trouverBandeEntete(bandes: readonly Bande[]): Bande | null {
+/**
+ * La ligne d'intitulés est la bande qui contient tous les repères du profil (état d'écarts :
+ * « Fournisseur » et « Référence » ; liste de comptage : « Fournis. » et « Référence »).
+ */
+function trouverBandeEntete(bandes: readonly Bande[], profil: ProfilTableau): Bande | null {
   return (
     bandes.find((bande) => {
-      const noms = new Set(bande.elements.map(nomColonne));
-      return noms.has('fournisseur') && noms.has('reference');
+      const noms = new Set(bande.elements.map((e) => nomColonne(e, profil)));
+      return profil.reperesEntete.every((nom) => noms.has(nom));
     }) ?? null
   );
 }
@@ -219,7 +262,8 @@ function milieu(intitule: Intitule): number {
  *   milieu de son intitulé ;
  * - colonne numérique : bord droit récurrent, entre le milieu de son intitulé et l'intitulé
  *   suivant.
- * Seules les lignes articles (bandes contenant une date) sont observées. Les bornes restent
+ * Seules les lignes articles (bandes reconnues par `profil.estBandeArticle` : une date pour
+ * l'état d'écarts) sont observées. Les bornes restent
  * une estimation : lireEcarts.ts vérifie chaque ligne lue dans ce mode et bloque (RG-15) au
  * moindre découpage suspect — il n'existe aucun contrôle de total en aval (décision du 26/11/2026).
  */
@@ -227,13 +271,14 @@ function bornesParDonnees(
   intitules: readonly Intitule[],
   corps: readonly ElementTexte[],
   largeurPage: number,
+  profil: ProfilTableau,
 ) {
   const articles = regrouperParBande(corps)
-    .filter((bande) => bande.elements.some((e) => MOTIF_DEBUT_DATE.test(e.texte.trim())))
+    .filter(profil.estBandeArticle)
     .flatMap((bande) => bande.elements);
   const gauches = articles.map((e) => e.x);
   const droites = articles.map((e) => e.x + e.largeur);
-  const numerique = (intitule: Intitule): boolean => COLONNES_NUMERIQUES.has(intitule.nom);
+  const numerique = (intitule: Intitule): boolean => profil.numeriques.has(intitule.nom);
 
   // 1. Bords droits des colonnes numériques (ils bornent la recherche des colonnes texte suivantes).
   const ancres = intitules.map((intitule, i) => {
@@ -283,14 +328,20 @@ function bornesParDonnees(
   });
 }
 
-/** Repère la ligne d'intitulés et les colonnes d'une page ; null si la page n'a pas de tableau. */
-export function repererEntete(page: PageTexte): EnteteTableau | null {
-  const bande = trouverBandeEntete(regrouperParBande(page.elements));
+/**
+ * Repère la ligne d'intitulés et les colonnes d'une page ; null si la page n'a pas de tableau.
+ * Profil par défaut : l'état « Ecarts d'inventaire ».
+ */
+export function repererEntete(
+  page: PageTexte,
+  profil: ProfilTableau = PROFIL_ECARTS,
+): EnteteTableau | null {
+  const bande = trouverBandeEntete(regrouperParBande(page.elements), profil);
   if (bande === null) return null;
 
   const intitules: Intitule[] = [];
   for (const element of bande.elements) {
-    const nom = nomColonne(element);
+    const nom = nomColonne(element, profil);
     if (nom === null || intitules.some((i) => i.nom === nom)) continue;
     intitules.push({ nom, debut: element.x, fin: element.x + element.largeur });
   }
@@ -299,7 +350,7 @@ export function repererEntete(page: PageTexte): EnteteTableau | null {
   const parTraits = bornesParTraits(intitules, bordsTraversant(page.traits, bande));
   const mode: ModeBornes = parTraits === null ? 'donnees' : 'traits';
   const corps = page.elements.filter((e) => e.y > bande.y + TOLERANCE_BANDE);
-  const bornes = parTraits ?? bornesParDonnees(intitules, corps, page.largeur);
+  const bornes = parTraits ?? bornesParDonnees(intitules, corps, page.largeur, profil);
 
   const colonnes = intitules.map((intitule, i): Colonne => {
     const borne = bornes[i] ?? { xDebut: intitule.debut, xFin: intitule.fin };
@@ -307,7 +358,7 @@ export function repererEntete(page: PageTexte): EnteteTableau | null {
       nom: intitule.nom,
       xDebut: borne.xDebut,
       xFin: borne.xFin,
-      alignement: COLONNES_NUMERIQUES.has(intitule.nom) ? 'droite' : 'gauche',
+      alignement: profil.numeriques.has(intitule.nom) ? 'droite' : 'gauche',
     };
   });
   return { y: bande.y, colonnes, mode };
@@ -318,8 +369,11 @@ export function reperer(page: PageTexte): Colonne[] {
   return repererEntete(page)?.colonnes ?? [];
 }
 
-/** Colonnes obligatoires absentes d'une liste de colonnes repérées. */
-export function colonnesManquantes(colonnes: readonly Colonne[]): NomColonne[] {
+/** Colonnes obligatoires (du profil, par défaut l'état d'écarts) absentes des colonnes repérées. */
+export function colonnesManquantes(
+  colonnes: readonly Colonne[],
+  obligatoires: readonly NomColonne[] = COLONNES_OBLIGATOIRES,
+): NomColonne[] {
   const presentes = new Set(colonnes.map((c) => c.nom));
-  return COLONNES_OBLIGATOIRES.filter((nom) => !presentes.has(nom));
+  return obligatoires.filter((nom) => !presentes.has(nom));
 }

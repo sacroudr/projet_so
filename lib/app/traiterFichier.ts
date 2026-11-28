@@ -4,15 +4,16 @@ import { trierLignes } from '../domain/tri';
 import type { Anomalie, LigneComptage, ResultatLecture } from '../domain/types';
 import { ErreurLecture } from '../erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS } from '../extraction/chargerPdf';
+import type { PageTexte } from '../extraction/elementsTexte';
 import { lireEcarts } from '../extraction/lireEcarts';
 import type { ChargeurPdfjs } from '../extraction/pdfjs';
 import { FICHIERS_POLICE, TABLEAU } from '../generation/gabarit';
 import type { ListeComptage, PolicesListe } from '../generation/genererListeComptage';
-import { MESSAGES, type CodeMessage } from '../messages';
+import { MESSAGES, type CodeMessage, type Outil } from '../messages';
 import { controler, estBloquant, verifierArticlesPresents } from '../validation/controles';
 
 /**
- * Orchestration du parcours de l'écran unique (lot L3), sans dépendance à React ni au DOM :
+ * Orchestration du parcours d'un écran (lot L3), sans dépendance à React ni au DOM :
  * sélection → contrôles fichier → lecture pdf.js → contrôles → mapping + tri → récapitulatif.
  * La génération du PDF (pdf-lib, lourd) est chargée à la demande, au clic.
  * Aucune donnée n'est envoyée : seules les polices sont lues sur le site (même origine).
@@ -36,18 +37,25 @@ export interface Recapitulatif {
   valeurEcartsCentimes: number | null;
 }
 
-export type ResultatTraitement =
-  | {
-      statut: 'succes';
-      lecture: ResultatLecture;
-      /** Lignes triées, telles qu'imprimées (RG-09). */
-      lignes: LigneComptage[];
-      recapitulatif: Recapitulatif;
-      /** Anomalies non bloquantes (ex. doublons exacts), affichées pour information. */
-      avertissements: Anomalie[];
-    }
+/**
+ * Issue d'un traitement, commune aux deux outils : succès (données propres à l'outil, `T`),
+ * lignes illisibles (génération bloquée) ou fichier refusé. `renvoi` : le fichier relève de
+ * l'autre onglet (D2-10).
+ */
+export type ResultatTraitementDe<T extends object> =
+  | ({ statut: 'succes'; avertissements: Anomalie[] } & T)
   | { statut: 'anomalies'; message: string; anomalies: Anomalie[] }
-  | { statut: 'erreur'; code: CodeMessage; message: string };
+  | { statut: 'erreur'; code: CodeMessage; message: string; renvoi?: Outil };
+
+export type ResultatTraitement = ResultatTraitementDe<{
+  lecture: ResultatLecture;
+  /** Lignes triées, telles qu'imprimées (RG-09). */
+  lignes: LigneComptage[];
+  recapitulatif: Recapitulatif;
+}>;
+
+/** Échec d'un traitement (sans données de succès). */
+export type EchecTraitement = Extract<ResultatTraitementDe<object>, { statut: 'erreur' }>;
 
 export interface OptionsTraitement {
   /** Chargeur pdf.js ; par défaut celui du navigateur (import dynamique). */
@@ -55,13 +63,17 @@ export interface OptionsTraitement {
   surProgression?: (pageLue: number, totalPages: number) => void;
 }
 
-function echec(code: CodeMessage): ResultatTraitement {
-  return { statut: 'erreur', code, message: MESSAGES[code] };
+export function echec(code: CodeMessage, renvoi?: Outil): EchecTraitement {
+  const resultat: EchecTraitement = { statut: 'erreur', code, message: MESSAGES[code] };
+  return renvoi === undefined ? resultat : { ...resultat, renvoi };
 }
 
 /** Une erreur inattendue (bug, mémoire…) ne doit jamais laisser l'écran sans message. */
-function versEchec(cause: unknown): ResultatTraitement {
-  if (cause instanceof ErreurLecture) return echec(cause.code);
+export function versEchec(
+  cause: unknown,
+  adapterCode: (code: CodeMessage) => CodeMessage = (code) => code,
+): EchecTraitement {
+  if (cause instanceof ErreurLecture) return echec(adapterCode(cause.code), cause.renvoi);
   console.error(cause);
   return echec('videOuCorrompu');
 }
@@ -124,11 +136,17 @@ export function analyserLecture(lecture: ResultatLecture): ResultatTraitement {
   };
 }
 
-/** Traite le(s) fichier(s) déposé(s) ; ne lève jamais, renvoie un résultat typé. */
-export async function traiterFichiers(
+/**
+ * Parcours commun aux deux outils : un seul fichier, taille, lecture pdf.js (garde-fous), puis
+ * `analyser` (lecture propre à l'outil, contrôles, tri). Ne lève jamais ; `adapterCode` permet
+ * à un outil de reformuler un refus générique (ex. « plus de 200 pages » pour la liste).
+ */
+export async function traiterAvec<T extends object>(
   fichiers: ArrayLike<FichierDepose>,
-  options: OptionsTraitement = {},
-): Promise<ResultatTraitement> {
+  options: OptionsTraitement,
+  analyser: (pages: PageTexte[]) => ResultatTraitementDe<T>,
+  adapterCode?: (code: CodeMessage) => CodeMessage,
+): Promise<ResultatTraitementDe<T>> {
   const choix = choisirFichier(fichiers);
   if ('erreur' in choix) return echec(choix.erreur);
   const { fichier } = choix;
@@ -143,10 +161,18 @@ export async function traiterFichiers(
       chargeur: options.chargeur,
       surPageLue: options.surProgression,
     });
-    return analyserLecture(lireEcarts(pages));
+    return analyser(pages);
   } catch (cause) {
-    return versEchec(cause);
+    return versEchec(cause, adapterCode);
   }
+}
+
+/** Traite le(s) fichier(s) déposé(s) (état d'écarts) ; ne lève jamais, renvoie un résultat typé. */
+export function traiterFichiers(
+  fichiers: ArrayLike<FichierDepose>,
+  options: OptionsTraitement = {},
+): Promise<ResultatTraitement> {
+  return traiterAvec(fichiers, options, (pages) => analyserLecture(lireEcarts(pages)));
 }
 
 // ---------------------------------------------------------------------------
@@ -212,7 +238,9 @@ export async function genererListe(
 }
 
 /** Texte du récapitulatif : « 646 articles · 202 sans casier · 17 pages ». */
-export function formaterRecapitulatif(recap: Recapitulatif): string {
+export function formaterRecapitulatif(
+  recap: Pick<Recapitulatif, 'nbArticles' | 'nbSansCasier' | 'nbPages'>,
+): string {
   const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? 's' : ''}`;
   return [
     pluriel(recap.nbArticles, 'article'),

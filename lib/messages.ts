@@ -1,4 +1,4 @@
-/** Textes d'erreur affichés à l'utilisateur (requirements.md §6, RG-16). */
+/** Textes d'erreur affichés à l'utilisateur (requirements.md §6, RG-16 ; demande 2 : D2-10). */
 export const MESSAGES = {
   pasUnPdf: 'Le fichier doit être un PDF exporté de Dealer Business.',
   pasEtatEcarts: "Ce PDF n'est pas un état « Ecarts d'inventaire » de Dealer Business.",
@@ -20,6 +20,30 @@ export const MESSAGES = {
   generationImpossible: 'La liste de comptage n’a pas pu être préparée. Réessayez.',
   fenetreBloquee:
     'Le navigateur a bloqué l’ouverture d’un nouvel onglet. Autorisez-la, ou téléchargez la liste puis imprimez-la.',
+  // Demande 2 : tri d'une « Liste de comptage »
+  pasListeComptage: "Ce PDF n'est pas une « Liste de comptage » de Dealer Business.",
+  etatEcartsSurTri: "Ce PDF est un état « Ecarts d'inventaire », pas une « Liste de comptage ».",
+  listeVide: 'La liste de comptage ne contient aucun article : rien à trier.',
+  lignesIllisiblesTri:
+    'Certaines lignes n’ont pas pu être lues : la liste triée n’est pas générée.',
+  tropDePagesListe:
+    "Le PDF compte plus de 200 pages : ce n'est pas une « Liste de comptage » exploitable.",
+  tropComplexeListe:
+    "Le PDF est trop complexe pour être lu : ce n'est pas une « Liste de comptage » exportée de Dealer Business.",
 } as const;
 
 export type CodeMessage = keyof typeof MESSAGES;
+
+/** Outils (onglets) du site, vers lesquels un message d'erreur peut renvoyer. */
+export type Outil = 'ecarts' | 'triListe';
+
+/**
+ * Phrase ajoutée sous le message quand le fichier déposé relève de l'autre onglet
+ * (un état d'écarts sur la page de tri, une liste de comptage sur la page des écarts).
+ */
+export const RENVOIS: Readonly<Record<Outil, string>> = {
+  ecarts:
+    'Pour préparer la liste des articles à recompter à partir de cet état, utilisez l’onglet « Écarts → Liste de comptage ».',
+  triListe:
+    'C’est une « Liste de comptage » : pour la trier par casier, utilisez l’onglet « Trier une liste de comptage ».',
+};

@@ -8,7 +8,7 @@ import { normaliserLibelle } from './texte';
 /** Fraction haute de la page où se trouvent les titres (DBS : ~8 % de la hauteur). */
 export const ZONE_TITRE = 0.2;
 /** Fraction basse de la page où se trouve le pied de page. */
-const ZONE_PIED = 0.8;
+export const ZONE_PIED = 0.8;
 
 const TITRE_ECARTS = "ecarts d'inventaire";
 const TITRE_LISTE_COMPTAGE = 'liste de comptage';
@@ -59,9 +59,13 @@ export function bandePiedDePage(page: PageTexte): Bande | null {
   );
 }
 
-function lirePiedDePage(page: PageTexte): { gauche: string; droit: string } | null {
-  const bande = bandePiedDePage(page);
-  if (bande === null) return null;
+export interface PiedDePage {
+  gauche: string;
+  droit: string;
+}
+
+/** Textes gauche et droit d'une bande de pied de page (séparés au milieu de la page). */
+export function lirePiedDeBande(page: PageTexte, bande: Bande): PiedDePage {
   const milieu = page.largeur / 2;
   const joindre = (elements: readonly ElementTexte[]): string =>
     elements
@@ -72,6 +76,11 @@ function lirePiedDePage(page: PageTexte): { gauche: string; droit: string } | nu
     gauche: joindre(bande.elements.filter((e) => e.x < milieu)),
     droit: joindre(bande.elements.filter((e) => e.x >= milieu)),
   };
+}
+
+function lirePiedDePage(page: PageTexte): PiedDePage | null {
+  const bande = bandePiedDePage(page);
+  return bande === null ? null : lirePiedDeBande(page, bande);
 }
 
 /** Textes « Inventaire du … » distincts des pages (contrôle « une seule date d'inventaire »). */
