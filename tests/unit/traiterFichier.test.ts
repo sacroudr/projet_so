@@ -70,7 +70,8 @@ describe('traiterFichiers', () => {
       nbSansCasier: 5,
       nbPages: 1,
       dateInventaire: 'Inventaire du 14/09/2026 à 07:32',
-      site: "JACQUELINE SAS - 13 - CAMPING CAR DE L'ODON - Mathieu ROUSSELET",
+      site: "CAMPING CAR DE L'ODON",
+      valeurEcartsCentimes: 4232,
     });
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
       '38 articles · 5 sans casier · 1 page',
@@ -84,6 +85,8 @@ describe('traiterFichiers', () => {
     ]);
     expect(resultat.lignes[5]?.casier).toBe('A02A00');
     expect(resultat.lignes.at(-1)).toMatchObject({ reference: 'A0007713', casier: 'Z17' });
+    expect(resultat.lignes.find((l) => l.reference === '330058')?.qteComptCentiemes).toBe(300);
+    expect(resultat.lignes.find((l) => l.reference === 'A0007796')?.qteComptCentiemes).toBe(1400);
     expect(progression).toEqual([[1, 1]]);
   }, 30_000);
 
@@ -198,6 +201,36 @@ describe('nbPagesSortie', () => {
   ])('%i lignes → %i pages', (lignes, pages) => {
     expect(nbPagesSortie(lignes)).toBe(pages);
   });
+
+  it.each([
+    [38, 1],
+    [39, 1],
+    [40, 2],
+    [240, 7],
+    [646, 17],
+  ])('%i lignes + Valeur des écarts → %i pages', (lignes, pages) => {
+    expect(nbPagesSortie(lignes, true)).toBe(pages);
+  });
+});
+
+describe('analyserLecture — récapitulatif', () => {
+  const lecture = (): ResultatLecture =>
+    lireAttendu<{ resultat: ResultatLecture }>('exemple2.json').resultat;
+
+  it('exemple2 : 240 articles, site « SECLIN », Valeur des écarts lue, 7 pages', () => {
+    const resultat = succes(analyserLecture(lecture()));
+    expect(resultat.recapitulatif).toMatchObject({
+      nbArticles: 240,
+      nbPages: 7,
+      site: 'SECLIN',
+      valeurEcartsCentimes: -412853,
+    });
+  });
+
+  it('Valeur des écarts absente : null, pas de page supplémentaire', () => {
+    const resultat = succes(analyserLecture({ ...lecture(), valeurEcartsCentimes: null }));
+    expect(resultat.recapitulatif).toMatchObject({ nbPages: 6, valeurEcartsCentimes: null });
+  });
 });
 
 describe('polices et génération', () => {
@@ -224,7 +257,7 @@ describe('polices et génération', () => {
       dateGeneration: new Date(2026, 10, 26, 14, 30),
       telecharger: telechargerDisque,
     });
-    expect(liste.nomFichier).toBe('Liste de comptage - Inventaire du 2026-09-14 0732.pdf');
+    expect(liste.nomFichier).toBe('liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf');
     expect(liste.nbPages).toBe(1);
     expect(new TextDecoder().decode(liste.octets.subarray(0, 5))).toBe('%PDF-');
   });

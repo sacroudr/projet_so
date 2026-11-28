@@ -51,6 +51,8 @@ export interface LigneComptage {
   designation: string;
   /** = Localisation de l'état d'écarts. */
   casier: string;
+  /** = Qté compt de l'état d'écarts, en centièmes (colonne « Qté compt », RG-07). */
+  qteComptCentiemes: number;
   pmpCentimes: number;
 }
 

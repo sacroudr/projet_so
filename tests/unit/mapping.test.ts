@@ -21,13 +21,14 @@ const ligneEcart: LigneEcart = {
 };
 
 describe('versLigneComptage', () => {
-  it('reprend fournisseur, constructeur, référence, désignation ; casier = localisation ; PMP', () => {
+  it('reprend fournisseur, constructeur, référence, désignation ; casier = localisation ; Qté compt ; PMP', () => {
     expect(versLigneComptage(ligneEcart)).toEqual({
       fournisseur: 'SUNROADEQUIP',
       constructeur: 'ACCESTORE',
       reference: '330058',
       designation: 'LYRE HAUTE PRESSION 70 CM',
       casier: 'A02B00',
+      qteComptCentiemes: 300,
       pmpCentimes: 1060,
     });
   });
@@ -57,14 +58,23 @@ describe('versLigneComptage', () => {
     expect(resultat.pmpCentimes).toBe(0);
   });
 
-  it('ne porte pas les quantités (colonnes Qté théo. et Comptag vides, RG-07)', () => {
+  it('porte la seule Qté compt (Qté théo., Qté stock et Ecart non repris ; Comptag vide, RG-07)', () => {
     expect(Object.keys(versLigneComptage(ligneEcart)).sort()).toEqual([
       'casier',
       'constructeur',
       'designation',
       'fournisseur',
       'pmpCentimes',
+      'qteComptCentiemes',
       'reference',
     ]);
+  });
+
+  it('Qté compt reprise telle quelle : décimale, négative, nulle', () => {
+    for (const qte of [298, -100, 0, 123400]) {
+      expect(versLigneComptage({ ...ligneEcart, qteComptCentiemes: qte }).qteComptCentiemes).toBe(
+        qte,
+      );
+    }
   });
 });

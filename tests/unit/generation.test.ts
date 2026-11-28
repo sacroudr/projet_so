@@ -5,6 +5,7 @@ import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { versLigneComptage } from '@/lib/domain/mapping';
+import { nomFichierSortie } from '@/lib/domain/site';
 import { trierLignes } from '@/lib/domain/tri';
 import type { EnTeteInventaire, LigneComptage, ResultatLecture } from '@/lib/domain/types';
 import { ErreurLecture } from '@/lib/erreurs';
@@ -23,6 +24,7 @@ import {
   CADRE_COMPTAGE_SIGNATURE,
   PAGE,
   TABLEAU,
+  VALEUR_ECARTS,
   yBasLigne,
   type CleColonne,
 } from '@/lib/generation/gabarit';
@@ -30,7 +32,6 @@ import {
   construireListeComptage,
   formaterDateGeneration,
   genererListeComptage,
-  nomFichierSortie,
   paginer,
   type ListeComptage,
   type PolicesListe,
@@ -60,15 +61,20 @@ function ligne(numero: number, surcharge: Partial<LigneComptage> = {}): LigneCom
     reference: `REF${numero.toString().padStart(4, '0')}`,
     designation: `ARTICLE ${numero}`,
     casier: 'A01',
+    qteComptCentiemes: 100 * numero,
     pmpCentimes: 100 * numero,
     ...surcharge,
   };
 }
 
-function generer(lignes: readonly LigneComptage[]): Promise<Uint8Array> {
+function generer(
+  lignes: readonly LigneComptage[],
+  valeurEcartsCentimes: number | null = null,
+): Promise<Uint8Array> {
   return genererListeComptage({
     entete: ENTETE_TEST,
     lignes,
+    valeurEcartsCentimes,
     dateGeneration: DATE_GENERATION,
     polices,
   });
@@ -100,11 +106,25 @@ function cellule(page: PageTexte, index: number, cle: CleColonne): string {
     .trim();
 }
 
-/** Nombre de rangées articles portant du texte sur la page. */
+/** Nombre de rangées articles portant du texte sur la page (la référence n'est jamais vide). */
 function nbRangeesRemplies(page: PageTexte): number {
   let n = 0;
-  while (n < TABLEAU.lignes.nombre && cellule(page, n, 'pmp') !== '') n++;
+  while (n < TABLEAU.lignes.nombre && cellule(page, n, 'reference') !== '') n++;
   return n;
+}
+
+/** Éléments du libellé « Valeur des écarts » sur la page. */
+const libellesValeurEcarts = (page: PageTexte): ElementTexte[] =>
+  page.elements.filter((e) => e.texte.trim() === VALEUR_ECARTS.libelle);
+
+/** Montant imprimé dans la rangée « Valeur des écarts » à l'index `index`, ou ''. */
+function montantValeurEcarts(page: PageTexte, index: number): string {
+  const y = yTexteLigne(index);
+  return page.elements
+    .filter((e) => Math.abs(e.y - y) < TOLERANCE_Y && dansColonne(e, 'pmp'))
+    .map((e) => e.texte)
+    .join('')
+    .trim();
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +157,8 @@ function pagesDe(nom: string): PageTexte[] {
 describe('génération — nombre de pages', () => {
   it.each([
     ['exemple3', 38, 1],
-    ['exemple2', 240, 6],
+    // 240 = 6 × 40 : la Valeur des écarts part sur une 7e page, comme dans l'état DBS.
+    ['exemple2', 240, 7],
     ['exemple1', 646, 17],
   ])('%s : %i articles → %i page(s)', (nom, articles, nbPages) => {
     expect(listes[nom]?.nbArticles).toBe(articles);
@@ -163,6 +184,136 @@ describe('génération — nombre de pages', () => {
   it('paginer : au moins une page, découpe par 40', () => {
     expect(paginer([])).toEqual([[]]);
     expect(paginer(Array.from({ length: 41 }, (_, i) => i)).map((p) => p.length)).toEqual([40, 1]);
+  });
+
+  it('paginer avec rangée total : page vide ajoutée seulement si la dernière page est pleine', () => {
+    const n = (nb: number) => Array.from({ length: nb }, (_, i) => i);
+    const tailles = (nb: number) => paginer(n(nb), { rangeeTotal: true }).map((p) => p.length);
+    expect(tailles(39)).toEqual([39]);
+    expect(tailles(40)).toEqual([40, 0]);
+    expect(tailles(41)).toEqual([40, 1]);
+    expect(tailles(79)).toEqual([40, 39]);
+    expect(tailles(80)).toEqual([40, 40, 0]);
+    expect(paginer([], { rangeeTotal: true })).toEqual([[]]);
+  });
+});
+
+describe('génération — Valeur des écarts', () => {
+  it.each([
+    ['exemple3', '42,32', 38],
+    ['exemple2', '-4 128,53', 0],
+    ['exemple1', '-37 087,00', 6],
+  ])(
+    '%s : « Valeur des écarts %s » sous la dernière ligne de la dernière page uniquement',
+    (nom, montant, lignesDernierePage) => {
+      const pages = pagesDe(nom);
+      const derniere = pages.at(-1);
+      if (derniere === undefined) throw new Error('page');
+      pages.slice(0, -1).forEach((page) => expect(libellesValeurEcarts(page)).toEqual([]));
+      expect(nbRangeesRemplies(derniere)).toBe(lignesDernierePage);
+      const [libelle] = libellesValeurEcarts(derniere);
+      expect(libelle?.y).toBeCloseTo(yTexteLigne(lignesDernierePage), 0);
+      expect(montantValeurEcarts(derniere, lignesDernierePage)).toBe(montant);
+    },
+  );
+
+  it('exemple 2 : la 7e page ne porte que l’en-tête, les intitulés et la Valeur des écarts', () => {
+    const derniere = pagesDe('exemple2').at(-1);
+    if (derniere === undefined) throw new Error('page');
+    const t = textes(derniere);
+    expect(t).toContain('Page n° 7');
+    expect(t).toContain('LISTE DE COMPTAGE');
+    expect(t).toContain('Qté compt');
+    expect(montantValeurEcarts(derniere, 0)).toBe('-4 128,53');
+  });
+
+  it('montant en gras, aligné à droite comme les PMP ; cadre Casier → bord droit', async () => {
+    const pages = await chargerDonnees(await generer([ligne(1)], -3708700));
+    const page = pages[0];
+    if (page === undefined) throw new Error('page');
+    const montant = page.elements.find((e) => e.texte === '-37 087,00');
+    if (montant === undefined) throw new Error('montant absent');
+    expect(montant.x + montant.largeur).toBeCloseTo(VALEUR_ECARTS.xMontant, 0);
+    // Gras : largeur relue = largeur Arimo Bold à la taille du gabarit.
+    const document = await PDFDocument.create();
+    document.registerFontkit(fontkit);
+    const gras = await document.embedFont(polices.bold);
+    expect(montant.hauteur).toBeCloseTo(VALEUR_ECARTS.taille, 0);
+    expect(montant.largeur).toBeCloseTo(
+      gras.widthOfTextAtSize('-37 087,00', VALEUR_ECARTS.taille),
+      0,
+    );
+    const [libelle] = libellesValeurEcarts(page);
+    expect(libelle?.largeur).toBeCloseTo(
+      gras.widthOfTextAtSize(VALEUR_ECARTS.libelle, VALEUR_ECARTS.taille),
+      0,
+    );
+    // Cadre unique de la colonne Casier au bord droit (2 traits verticaux, sans séparateur).
+    const basRangee = PAGE.hauteur - yBasLigne(1);
+    const cadreTotal = page.traits.filter((t) => Math.abs(t.yBas - basRangee) < TOLERANCE_Y);
+    expect(cadreTotal.map((t) => Math.round(t.x)).sort((x, y) => x - y)).toEqual([
+      Math.round(VALEUR_ECARTS.xGauche + TABLEAU.retraitTrait),
+      Math.round(VALEUR_ECARTS.xDroite - TABLEAU.retraitTrait),
+    ]);
+  });
+
+  it.each([
+    [39, 1, 39],
+    [40, 2, 0],
+    [79, 2, 39],
+    [80, 3, 0],
+  ])(
+    '%i lignes → %i page(s), Valeur des écarts en rangée %i de la dernière page',
+    async (nbLignes, nbPages, indexTotal) => {
+      const lignes = Array.from({ length: nbLignes }, (_, i) => ligne(i + 1));
+      const pages = await chargerDonnees(await generer(lignes, 4232));
+      expect(pages).toHaveLength(nbPages);
+      const derniere = pages.at(-1);
+      if (derniere === undefined) throw new Error('page');
+      expect(nbRangeesRemplies(derniere)).toBe(indexTotal);
+      expect(montantValeurEcarts(derniere, indexTotal)).toBe('42,32');
+      pages.slice(0, -1).forEach((page) => expect(libellesValeurEcarts(page)).toEqual([]));
+    },
+  );
+
+  it('valeur null : aucune rangée, aucune page supplémentaire', async () => {
+    const lignes = Array.from({ length: 40 }, (_, i) => ligne(i + 1));
+    const pages = await chargerDonnees(await generer(lignes, null));
+    expect(pages).toHaveLength(1);
+    expect(libellesValeurEcarts(pages[0] as PageTexte)).toEqual([]);
+  });
+
+  it('construireListeComptage : valeur null → pas de rangée, nbPages sans page supplémentaire', async () => {
+    const lecture = lectures.exemple2;
+    if (lecture === undefined) throw new Error('exemple2');
+    const liste = await construireListeComptage(
+      { ...lecture, valeurEcartsCentimes: null },
+      { dateGeneration: DATE_GENERATION, polices },
+    );
+    expect(liste.nbPages).toBe(6);
+    const pages = await chargerDonnees(liste.octets);
+    expect(pages).toHaveLength(6);
+    pages.forEach((page) => expect(libellesValeurEcarts(page)).toEqual([]));
+  });
+
+  it('refuse 40 lignes + la rangée total sur une même page', async () => {
+    const document = await PDFDocument.create();
+    document.registerFontkit(fontkit);
+    const police = preparerPolice(await document.embedFont(polices.regular, { subset: true }));
+    const page = document.addPage([PAGE.largeur, PAGE.hauteur]);
+    expect(() =>
+      dessinerPage(
+        page,
+        {
+          numeroPage: 1,
+          entete: ENTETE_TEST,
+          dateGeneration: 'Le 26/11/2026 à 14:30',
+          lignes: Array.from({ length: 40 }, (_, i) => ligne(i)),
+          valeurEcartsCentimes: 100,
+        },
+        { normale: police, grasse: police },
+      ),
+    ).toThrow(RangeError);
   });
 });
 
@@ -201,7 +352,7 @@ describe('génération — en-tête, cadres et pied de page', () => {
 });
 
 describe('génération — tableau', () => {
-  it('intitulés : Fournis. | Constr. | Référence | Désignation | Casier | Qté théo. | Comptag | PMP', () => {
+  it('intitulés : Fournis. | Constr. | Référence | Désignation | Casier | Qté compt | Comptag | PMP', () => {
     for (const page of pagesDe('exemple1')) {
       const yIntitules = PAGE.hauteur - TABLEAU.enTete.yTexte;
       const intitules = page.elements
@@ -214,15 +365,16 @@ describe('génération — tableau', () => {
         'Référence',
         'Désignation',
         'Casier',
-        'Qté théo.',
+        'Qté compt',
         'Comptag',
         'PMP',
       ]);
       expect(textes(page)).not.toContain('PA');
+      expect(textes(page)).not.toContain('Qté théo.');
     }
   });
 
-  it('Qté théo. et Comptag sont vides sur toutes les rangées (RG-07)', () => {
+  it('Comptag est vide sur toutes les rangées (RG-07, comptée au stylo)', () => {
     for (const nom of ['exemple1', 'exemple2', 'exemple3']) {
       for (const page of pagesDe(nom)) {
         const yIntitules = PAGE.hauteur - TABLEAU.enTete.yTexte;
@@ -231,11 +383,54 @@ describe('génération — tableau', () => {
             Math.abs(e.y - yIntitules) >= TOLERANCE_Y &&
             e.y > yIntitules &&
             e.y < PAGE.hauteur - yBasLigne(TABLEAU.lignes.nombre - 1) &&
-            (dansColonne(e, 'qteTheo') || dansColonne(e, 'comptage')),
+            e.texte.trim() !== VALEUR_ECARTS.libelle &&
+            dansColonne(e, 'comptage'),
         );
         expect(contenu).toEqual([]);
       }
     }
+  });
+
+  it('Qté compt remplie sur chaque rangée, format DBS (exemple 3 : 330058 → 3,00, A0007796 → 14,00)', () => {
+    const page = pagesDe('exemple3')[0];
+    if (page === undefined) throw new Error('page');
+    const lecture = lectures.exemple3;
+    if (lecture === undefined) throw new Error('exemple3');
+    const triees = trierLignes(lecture.lignes.map(versLigneComptage));
+    const qte = (reference: string): string =>
+      cellule(
+        page,
+        triees.findIndex((l) => l.reference === reference),
+        'qteCompt',
+      );
+    expect(qte('330058')).toBe('3,00');
+    expect(qte('A0007796')).toBe('14,00');
+    triees.forEach((l, i) => expect(cellule(page, i, 'qteCompt')).toMatch(/^-?[\d ]+,\d{2}$/));
+  });
+
+  it('Qté compt : décimales, négatifs, zéro et milliers, alignée à droite', async () => {
+    const pages = await chargerDonnees(
+      await generer([
+        ligne(1, { qteComptCentiemes: 298 }),
+        ligne(2, { qteComptCentiemes: -100 }),
+        ligne(3, { qteComptCentiemes: 0 }),
+        ligne(4, { qteComptCentiemes: 123400 }),
+      ]),
+    );
+    const page = pages[0];
+    if (page === undefined) throw new Error('page');
+    expect([0, 1, 2, 3].map((i) => cellule(page, i, 'qteCompt'))).toEqual([
+      '2,98',
+      '-1,00',
+      '0,00',
+      '1 234,00',
+    ]);
+    const colonne = COLONNES.find((c) => c.cle === 'qteCompt');
+    const fins = page.elements
+      .filter((e) => dansColonne(e, 'qteCompt') && /,\d{2}$/.test(e.texte))
+      .map((e) => e.x + e.largeur);
+    expect(fins).toHaveLength(4);
+    for (const fin of fins) expect(fin).toBeCloseTo(colonne?.xTexte ?? 0, 0);
   });
 
   it('exemple 3 : 5 articles sans casier en tête, puis A02A00…, dernier A0007713 (RG-09)', () => {
@@ -273,7 +468,7 @@ describe('génération — tableau', () => {
     ]);
     const pmp = COLONNES.find((c) => c.cle === 'pmp');
     const finsDeTexte = page.elements
-      .filter((e) => /^[\d ]+,\d{2}$/.test(e.texte))
+      .filter((e) => dansColonne(e, 'pmp') && /^[\d ]+,\d{2}$/.test(e.texte))
       .map((e) => e.x + e.largeur);
     expect(finsDeTexte).toHaveLength(4);
     for (const fin of finsDeTexte) expect(fin).toBeCloseTo(pmp?.xTexte ?? 0, 0);
@@ -287,13 +482,16 @@ describe('génération — tableau', () => {
     expect(t).not.toContain('CMCDISTRIBUTI');
   });
 
-  it('dernière page : seules les rangées utilisées sont quadrillées', () => {
+  it('dernière page : seules les rangées utilisées (+ Valeur des écarts) sont quadrillées', () => {
     const derniere = pagesDe('exemple1').at(-1);
     if (derniere === undefined) throw new Error('page');
     const utilisees = 646 - 16 * TABLEAU.lignes.nombre;
     expect(nbRangeesRemplies(derniere)).toBe(utilisees);
-    const basTraits = Math.max(...derniere.traits.map((t) => t.yBas));
-    expect(basTraits).toBeCloseTo(PAGE.hauteur - yBasLigne(utilisees - 1), 0);
+    // Les traits du tableau s'arrêtent sous la rangée « Valeur des écarts » (index = utilisees).
+    const basTraits = Math.max(
+      ...derniere.traits.filter((t) => t.yBas < PAGE.hauteur - 100).map((t) => t.yBas),
+    );
+    expect(basTraits).toBeCloseTo(PAGE.hauteur - yBasLigne(utilisees), 0);
   });
 
   it('refuse plus de 40 lignes sur une page', async () => {
@@ -345,23 +543,36 @@ describe('génération — caractères', () => {
 });
 
 describe('génération — fichier', () => {
-  it('nomFichierSortie : « Liste de comptage - Inventaire du AAAA-MM-JJ HHMM.pdf »', () => {
-    expect(nomFichierSortie(ENTETE_TEST)).toBe(
-      'Liste de comptage - Inventaire du 2026-09-14 0732.pdf',
-    );
-    expect(listes.exemple1?.nomFichier).toBe(
-      'Liste de comptage - Inventaire du 2025-12-19 0743.pdf',
-    );
-    expect(nomFichierSortie({ ...ENTETE_TEST, dateInventaire: 'illisible' })).toBe(
-      'Liste de comptage.pdf',
-    );
+  it.each([
+    ['exemple3', 'liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf'],
+    ['exemple2', 'liste_de_comptage_SECLIN.pdf'],
+    ['exemple1', 'liste_de_comptage_AMIENS_DURY.pdf'],
+  ])('%s : nom de fichier %s', (nom, attendu) => {
+    expect(listes[nom]?.nomFichier).toBe(attendu);
+  });
+
+  it('nomFichierSortie : entête de test', () => {
+    expect(nomFichierSortie(ENTETE_TEST)).toBe('liste_de_comptage_SITE.pdf');
+  });
+
+  it.each([
+    ['exemple3', 'liste_de_comptage_CAMPING_CAR_DE_L_ODON'],
+    ['exemple2', 'liste_de_comptage_SECLIN'],
+    ['exemple1', 'liste_de_comptage_AMIENS_DURY'],
+  ])('%s : métadonnée Title = %s, affichée dans la barre de titre', async (nom, titre) => {
+    const document = await PDFDocument.load(listes[nom]?.octets ?? new Uint8Array(), {
+      updateMetadata: false,
+    });
+    expect(document.getTitle()).toBe(titre);
+    expect(document.catalog.getOrCreateViewerPreferences().getDisplayDocTitle()).toBe(true);
   });
 
   it('métadonnées neutres, polices intégrées en sous-ensemble (PDF léger)', async () => {
     const octets = listes.exemple3?.octets;
     if (octets === undefined) throw new Error('exemple3');
     const document = await PDFDocument.load(octets, { updateMetadata: false });
-    expect(document.getTitle()).toBe('Liste de comptage');
+    // Le titre ne contient que le site : jamais le nom de l'utilisateur du pied de page.
+    expect(document.getTitle()).not.toMatch(/ROUSSELET/i);
     expect(document.getProducer()).toBe('Liste de comptage');
     expect(document.getAuthor()).toBeUndefined();
     expect(document.getSubject()).toBeUndefined();

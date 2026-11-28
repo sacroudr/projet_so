@@ -137,22 +137,28 @@ test.describe('parcours complet', () => {
       '38 articles · 5 sans casier · 1 page',
     );
     await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:32');
-    await expect(page.getByTestId('site')).toHaveText(
-      "JACQUELINE SAS - 13 - CAMPING CAR DE L'ODON - Mathieu ROUSSELET",
-    );
+    await expect(page.getByTestId('site')).toHaveText("CAMPING CAR DE L'ODON");
+    await expect(page.getByTestId('valeur-ecarts')).toHaveText('42,32');
     const apercu = page.getByRole('region', { name: 'Aperçu de la liste de comptage' });
+    await expect(apercu.getByRole('columnheader', { name: 'Qté compt' })).toBeVisible();
+    await expect(apercu.getByTestId('apercu-valeur-ecarts')).toHaveText(
+      /Valeur des écarts\s*42,32/,
+    );
     // En-tête + 38 lignes, la 6e en A02A00 (5 sans casier en tête).
     await expect(apercu.locator('tbody tr')).toHaveCount(38);
     await expect(apercu.locator('tbody tr').nth(0)).toContainText('55560000');
     await expect(apercu.locator('tbody tr').nth(5)).toContainText('A02A00');
-    await expect(apercu.locator('tbody tr').filter({ hasText: '330058' })).toContainText('10,60');
+    const ligne330058 = apercu.locator('tbody tr').filter({ hasText: '330058' });
+    await expect(ligne330058).toContainText('10,60');
+    await expect(ligne330058.locator('td').nth(6)).toHaveText('3,00');
+    await expect(
+      apercu.locator('tbody tr').filter({ hasText: 'A0007796' }).locator('td').nth(6),
+    ).toHaveText('14,00');
 
     const telechargement3 = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage' }).click();
     const fichier3 = await telechargement3;
-    expect(fichier3.suggestedFilename()).toBe(
-      'Liste de comptage - Inventaire du 2026-09-14 0732.pdf',
-    );
+    expect(fichier3.suggestedFilename()).toBe('liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf');
     expect(
       readFileSync(await fichier3.path())
         .subarray(0, 5)
@@ -168,7 +174,8 @@ test.describe('parcours complet', () => {
         timeout: 20_000,
       },
     );
-    await expect(page.getByTestId('site')).toContainText('09 - AMIENS - DURY');
+    await expect(page.getByTestId('site')).toHaveText('AMIENS - DURY');
+    await expect(page.getByTestId('valeur-ecarts')).toHaveText('-37 087,00');
     await expect(page.getByText(/taille réelle/)).toBeVisible();
 
     // En-tête collant : visible après défilement interne de l'aperçu.
@@ -181,12 +188,12 @@ test.describe('parcours complet', () => {
     const telechargement1 = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage' }).click();
     const fichier1 = await telechargement1;
-    expect(fichier1.suggestedFilename()).toBe(
-      'Liste de comptage - Inventaire du 2025-12-19 0743.pdf',
-    );
+    expect(fichier1.suggestedFilename()).toBe('liste_de_comptage_AMIENS_DURY.pdf');
     const octets1 = readFileSync(await fichier1.path());
     expect(octets1.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    expect((await PDFDocument.load(octets1)).getPageCount()).toBe(17);
+    const document1 = await PDFDocument.load(octets1, { updateMetadata: false });
+    expect(document1.getPageCount()).toBe(17);
+    expect(document1.getTitle()).toBe('liste_de_comptage_AMIENS_DURY');
   });
 
   test('Imprimer ouvre le PDF dans un nouvel onglet (URL blob)', async ({ page, context }) => {
@@ -202,6 +209,9 @@ test.describe('parcours complet', () => {
     await expect
       .poll(() => onglet.frames().some((cadre) => cadre.url().startsWith('chrome-extension://')))
       .toBe(true);
+    // Nom de l'onglet : non vérifiable ici (la visionneuse PDF de Chromium headless expose un
+    // document.title vide). La métadonnée Title + DisplayDocTitle qui le fixe est vérifiée par
+    // tests/unit/generation.test.ts et par le téléchargement d'exemple1 ci-dessus.
     await onglet.close();
   });
 

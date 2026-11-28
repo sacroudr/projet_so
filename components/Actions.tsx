@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { genererListe } from '@/lib/app/traiterFichier';
+import { titreListe } from '@/lib/domain/site';
 import type { ResultatLecture } from '@/lib/domain/types';
 import { MESSAGES } from '@/lib/messages';
 
@@ -58,7 +59,8 @@ export function Actions({ lecture, onRecommencer }: ActionsProps) {
       return;
     }
     if (onglet !== null) {
-      onglet.document.title = 'Liste de comptage';
+      // Même titre que le PDF (métadonnée Title), que l'onglet garde une fois le PDF affiché.
+      onglet.document.title = titreListe(lecture.entete);
       onglet.document.body.textContent = 'Préparation de la liste de comptage…';
     }
     setEnCours(action);

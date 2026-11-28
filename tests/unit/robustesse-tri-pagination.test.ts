@@ -86,6 +86,7 @@ function listeAleatoire(graine: number, taille?: number): LigneComptage[] {
     reference: choisir(alea, REFERENCES),
     designation: String(i),
     casier: choisir(alea, CASIERS),
+    qteComptCentiemes: 0,
     pmpCentimes: Math.floor(alea() * 100000) - 50000,
   }));
 }
@@ -217,6 +218,7 @@ describe('trierLignes — volumes', () => {
       reference,
       designation: reference,
       casier,
+      qteComptCentiemes: 0,
       pmpCentimes: 0,
     });
     expect(trierLignes([l('', 'B'), l('  ', 'A')]).map((x) => x.reference)).toEqual(['A', 'B']);
@@ -247,15 +249,31 @@ describe('pagination — RG-14 / US-07 aux bornes', () => {
     },
   );
 
-  it('nbPagesSortie = nombre de pages de paginer, pour n de 0 à 1 000', () => {
+  it('nbPagesSortie = nombre de pages de paginer, pour n de 0 à 1 000, avec ou sans rangée total', () => {
     for (let n = 0; n <= 1000; n++) {
-      expect(nbPagesSortie(n), `n = ${n}`).toBe(paginer(Array.from({ length: n })).length);
+      const lignes = Array.from({ length: n });
+      expect(nbPagesSortie(n), `n = ${n}`).toBe(paginer(lignes).length);
+      expect(nbPagesSortie(n, true), `n = ${n} + total`).toBe(
+        paginer(lignes, { rangeeTotal: true }).length,
+      );
     }
+  });
+
+  it.each([
+    [39, 1],
+    [40, 2],
+    [41, 2],
+    [80, 3],
+    [646, 17],
+    [240, 7],
+  ])('avec rangée Valeur des écarts : %i lignes → %i page(s)', (n, pages) => {
+    expect(nbPagesSortie(n, true)).toBe(pages);
   });
 
   it('paginer ne modifie pas l’entrée et accepte un autre pas', () => {
     const lignes = Object.freeze([1, 2, 3, 4, 5]);
-    expect(paginer(lignes, 2)).toEqual([[1, 2], [3, 4], [5]]);
+    expect(paginer(lignes, { parPage: 2 })).toEqual([[1, 2], [3, 4], [5]]);
+    expect(paginer([1, 2, 3, 4], { parPage: 2, rangeeTotal: true })).toEqual([[1, 2], [3, 4], []]);
   });
 });
 
@@ -277,6 +295,7 @@ describe('pagination — PDF généré aux bornes 0, 39 et 400', () => {
     reference: `REF${i.toString().padStart(4, '0')}`,
     designation: `ARTICLE ${i}`,
     casier: 'A01',
+    qteComptCentiemes: i,
     pmpCentimes: i,
   });
 
@@ -290,6 +309,7 @@ describe('pagination — PDF généré aux bornes 0, 39 et 400', () => {
       const octets = await genererListeComptage({
         entete,
         lignes: Array.from({ length: n }, (_, i) => ligne(i + 1)),
+        valeurEcartsCentimes: null,
         dateGeneration: new Date(2026, 10, 26, 14, 30),
         polices,
       });

@@ -1,4 +1,5 @@
 import { versLigneComptage } from '../domain/mapping';
+import { extraireSite } from '../domain/site';
 import { trierLignes } from '../domain/tri';
 import type { Anomalie, LigneComptage, ResultatLecture } from '../domain/types';
 import { ErreurLecture } from '../erreurs';
@@ -29,8 +30,10 @@ export interface Recapitulatif {
   nbSansCasier: number;
   nbPages: number;
   dateInventaire: string;
-  /** Site = pied de page gauche repris tel quel (RG-12). */
+  /** Site extrait du pied de page gauche (« AMIENS - DURY »), voir extraireSite. */
   site: string;
+  /** « Valeur des écarts » lue dans l'état (imprimée en bas de la liste) ; null si absente. */
+  valeurEcartsCentimes: number | null;
 }
 
 export type ResultatTraitement =
@@ -74,8 +77,15 @@ export function choisirFichier<T>(
   return { fichier: premier };
 }
 
-export function nbPagesSortie(nbLignes: number): number {
-  return Math.max(1, Math.ceil(nbLignes / TABLEAU.lignes.nombre));
+/**
+ * Nombre de pages de la liste, identique à `paginer` (génération) : 40 lignes par page, et
+ * une page de plus si la rangée « Valeur des écarts » ne tient pas sur une dernière page pleine.
+ */
+export function nbPagesSortie(nbLignes: number, rangeeTotal = false): number {
+  const parPage = TABLEAU.lignes.nombre;
+  const pagesLignes = Math.max(1, Math.ceil(nbLignes / parPage));
+  const pageSupplementaire = rangeeTotal && nbLignes > 0 && nbLignes % parPage === 0;
+  return pagesLignes + (pageSupplementaire ? 1 : 0);
 }
 
 /**
@@ -106,9 +116,10 @@ export function analyserLecture(lecture: ResultatLecture): ResultatTraitement {
     recapitulatif: {
       nbArticles: lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      nbPages: nbPagesSortie(lignes.length),
+      nbPages: nbPagesSortie(lignes.length, lecture.valeurEcartsCentimes !== null),
       dateInventaire: lecture.entete.dateInventaire,
-      site: lecture.entete.piedGauche,
+      site: extraireSite(lecture.entete.piedGauche),
+      valeurEcartsCentimes: lecture.valeurEcartsCentimes,
     },
   };
 }

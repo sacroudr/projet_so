@@ -267,7 +267,7 @@ export type CleColonne =
   | 'reference'
   | 'designation'
   | 'casier'
-  | 'qteTheo'
+  | 'qteCompt'
   | 'comptage'
   | 'pmp';
 
@@ -348,14 +348,18 @@ function colonneDroite(index: number, cle: CleColonne, intitule: string, xTexte?
   };
 }
 
-/** Les 8 colonnes, dans l'ordre (RG-04). La dernière s'intitule « PMP » (RG-08), pas « PA ». */
+/**
+ * Les 8 colonnes, dans l'ordre (RG-04). La dernière s'intitule « PMP » (RG-08), pas « PA ».
+ * La 6e, « Qté théo. » dans le modèle, devient « Qté compt » (remplie, décision du 28/11/2026)
+ * à la même position, même largeur et même alignement à droite.
+ */
 export const COLONNES: readonly Colonne[] = [
   colonneGauche(0, 'fournisseur', 'Fournis.', 31.23, LARGEUR_UTILE_16_MM),
   colonneGauche(1, 'constructeur', 'Constr.', 76.59, LARGEUR_UTILE_16_MM),
   colonneGauche(2, 'reference', 'Référence', 121.59),
   colonneGauche(3, 'designation', 'Désignation', 215.19, LARGEUR_UTILE_DESIGNATION),
   colonneGauche(4, 'casier', 'Casier', 365.43),
-  colonneDroite(5, 'qteTheo', 'Qté théo.', 476.23),
+  colonneDroite(5, 'qteCompt', 'Qté compt', 476.23),
   colonneDroite(6, 'comptage', 'Comptag'),
   colonneDroite(7, 'pmp', 'PMP', 564.2),
 ];
@@ -412,6 +416,33 @@ export const TABLEAU = {
 export function yBasLigne(index: number): number {
   return TABLEAU.lignes.yBasPremiere - index * TABLEAU.lignes.pas;
 }
+
+/** Index de colonne (dans COLONNES) où commence la rangée « Valeur des écarts » : Casier. */
+const INDEX_DEBUT_VALEUR_ECARTS = 4;
+/** Index de la colonne du montant : PMP. */
+const INDEX_MONTANT_VALEUR_ECARTS = 7;
+
+/**
+ * Rangée « Valeur des écarts » (décision du 28/11/2026), inspirée de l'état d'écarts DBS :
+ * un cadre unique sous la dernière ligne article de la dernière page, de la colonne Casier
+ * au bord droit, même hauteur et mêmes traits qu'une rangée du tableau. Libellé gras centré
+ * sur Casier → Comptag, montant gras aligné à droite comme le PMP. Valeur imprimée par DBS,
+ * jamais recalculée.
+ */
+export const VALEUR_ECARTS = {
+  libelle: 'Valeur des écarts',
+  xGauche: BORNES_COLONNES[INDEX_DEBUT_VALEUR_ECARTS] ?? Number.NaN,
+  xDroite: BORNES_COLONNES[BORNES_COLONNES.length - 1] ?? Number.NaN,
+  /** Centre du libellé : milieu de Casier → Comptag. */
+  xLibelle:
+    ((BORNES_COLONNES[INDEX_DEBUT_VALEUR_ECARTS] ?? Number.NaN) +
+      (BORNES_COLONNES[INDEX_MONTANT_VALEUR_ECARTS] ?? Number.NaN)) /
+    2,
+  /** Fin du montant : même bord que les PMP. */
+  xMontant: COLONNES[INDEX_MONTANT_VALEUR_ECARTS]?.xTexte ?? Number.NaN,
+  taille: TAILLES_POLICE.intitulesColonnes,
+  graisse: 'grasse',
+} as const;
 
 // ---------------------------------------------------------------------------
 // Pied de page (RG-12)

@@ -2,6 +2,13 @@
  * Rend des pages PDF en PNG pour la vérification visuelle (pdf.js legacy + @napi-rs/canvas).
  * Usage : npx tsx scripts/rendre-apercus.ts <sortie-dossier> <fichier.pdf>:<page|last>[:nom] …
  * Exemple : npx tsx scripts/rendre-apercus.ts ../sorties/apercus tests/fixtures/modele.pdf:1:modele-p1
+ *
+ * Aperçus de contrôle des listes générées (après scripts/generer-exemples.ts) :
+ *   npx tsx scripts/rendre-apercus.ts ../sorties/apercus \
+ *     ../sorties/liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf:1:exemple3-p1 \
+ *     ../sorties/liste_de_comptage_AMIENS_DURY.pdf:1:exemple1-p1 \
+ *     ../sorties/liste_de_comptage_AMIENS_DURY.pdf:last:exemple1-derniere \
+ *     ../sorties/liste_de_comptage_SECLIN.pdf:last:exemple2-derniere
  */
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';

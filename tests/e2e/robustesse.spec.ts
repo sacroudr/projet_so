@@ -184,16 +184,18 @@ test.describe('robustesse du parcours', () => {
     await page.getByRole('button', { name: 'Traiter un autre fichier' }).click();
     await deposerFixture(page, 'exemple2.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '240 articles · 3 sans casier · 6 pages',
+      '240 articles · 3 sans casier · 7 pages',
       { timeout: 20_000 },
     );
     await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:38');
-    await expect(page.getByTestId('site')).toContainText('11 - SECLIN');
+    await expect(page.getByTestId('site')).toHaveText('SECLIN');
+    await expect(page.getByTestId('valeur-ecarts')).toHaveText('-4 128,53');
     await expect(page.getByText('exemple2.pdf', { exact: true })).toBeVisible();
     await expect(page.getByText('exemple3.pdf')).toHaveCount(0);
 
     const apercu = page.getByRole('region', { name: 'Aperçu de la liste de comptage' });
-    // 240 articles + 5 séparateurs « Page n » (aria-hidden) entre les 6 pages imprimées.
+    // 240 articles + 5 séparateurs « Page n » (aria-hidden) entre les 6 pages d'articles
+    // (la 7e page imprimée ne porte que la Valeur des écarts, en pied d'aperçu).
     await expect(apercu.locator('tbody tr:not([aria-hidden="true"])')).toHaveCount(240);
     await expect(apercu.locator('tbody tr[aria-hidden="true"]')).toHaveText([
       'Page 2',
@@ -210,11 +212,9 @@ test.describe('robustesse du parcours', () => {
     const attente = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage' }).click();
     const telechargement = await attente;
-    expect(telechargement.suggestedFilename()).toBe(
-      'Liste de comptage - Inventaire du 2026-09-14 0738.pdf',
-    );
+    expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_SECLIN.pdf');
     const octets = readFileSync(await telechargement.path());
-    expect((await PDFDocument.load(octets)).getPageCount()).toBe(6);
+    expect((await PDFDocument.load(octets)).getPageCount()).toBe(7);
   });
 
   test('redépôt après des anomalies puis une erreur : l’écran repart propre', async ({ page }) => {
@@ -277,9 +277,7 @@ test.describe('robustesse du parcours', () => {
     const attente = page.waitForEvent('download');
     await page.keyboard.press('Enter');
     const telechargement = await attente;
-    expect(telechargement.suggestedFilename()).toBe(
-      'Liste de comptage - Inventaire du 2026-09-14 0732.pdf',
-    );
+    expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf');
 
     // Tab suivant : Imprimer, puis Traiter un autre fichier (Espace) → accueil.
     await page.keyboard.press('Tab');

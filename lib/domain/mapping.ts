@@ -3,7 +3,8 @@ import type { LigneComptage, LigneEcart } from './types';
 /**
  * Convertit une ligne d'écart en ligne de comptage (RG-05 à RG-08) : textes repris tels
  * quels (la troncature à la largeur de colonne relève de la génération), Casier =
- * Localisation, PMP repris ; Qté théo. et Comptag restent vides et ne sont pas portés.
+ * Localisation, Qté compt et PMP repris ; Comptag reste vide et n'est pas porté
+ * (décision du 28/11/2026 : la colonne Qté théo. est remplacée par Qté compt, remplie).
  */
 export function versLigneComptage(ligne: LigneEcart): LigneComptage {
   return {
@@ -12,6 +13,7 @@ export function versLigneComptage(ligne: LigneEcart): LigneComptage {
     reference: ligne.reference,
     designation: ligne.designation,
     casier: ligne.localisation,
+    qteComptCentiemes: ligne.qteComptCentiemes,
     pmpCentimes: ligne.pmpCentimes,
   };
 }

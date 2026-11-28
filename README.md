@@ -69,7 +69,7 @@ Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`
 | `npm run test:e2e` | tests Playwright (`tests/e2e`) : lance son propre `npm run start` sur le port 3107 ; **build requis**. Écrit les captures dans `../sorties/apercus/ui-*.png`. |
 | `npm run format` | Prettier |
 | `npx tsx scripts/generer-attendus.ts` | régénère les fichiers d'or `tests/attendus/*.json` (à revérifier à la main) |
-| `npx tsx scripts/generer-exemples.ts` | génère les listes des exemples dans `../sorties/` (date fixe 26/11/2026 14:30) |
+| `npx tsx scripts/generer-exemples.ts` | génère les listes des exemples dans `../sorties/` sous leur nom réel (`liste_de_comptage_<SITE>.pdf`, anciens PDF du script supprimés ; date fixe 26/11/2026 14:30) |
 | `npx tsx scripts/rendre-apercus.ts` | rend des pages PDF en PNG : `<dossier> <pdf>:<page\|last>[:nom] …` |
 
 ## Structure

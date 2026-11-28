@@ -3,7 +3,15 @@ import { comparerDbs, trierLignes } from '@/lib/domain/tri';
 import type { LigneComptage } from '@/lib/domain/types';
 
 function ligne(casier: string, reference: string, fournisseur = 'F'): LigneComptage {
-  return { fournisseur, constructeur: 'C', reference, designation: 'D', casier, pmpCentimes: 0 };
+  return {
+    fournisseur,
+    constructeur: 'C',
+    reference,
+    designation: 'D',
+    casier,
+    qteComptCentiemes: 0,
+    pmpCentimes: 0,
+  };
 }
 
 /** Vérifie que la liste est strictement croissante selon comparerDbs. */

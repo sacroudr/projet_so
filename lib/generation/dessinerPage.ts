@@ -10,6 +10,7 @@ import {
   FILTRES,
   PIED,
   TABLEAU,
+  VALEUR_ECARTS,
   couperALaLargeur,
   yBasLigne,
   type CleColonne,
@@ -61,6 +62,11 @@ export interface ContextePage {
   dateGeneration: string;
   /** Lignes de cette page (au plus TABLEAU.lignes.nombre). */
   lignes: readonly LigneComptage[];
+  /**
+   * « Valeur des écarts » à imprimer sous la dernière ligne (dernière page uniquement) ;
+   * null ou absent : pas de rangée. La page doit alors compter au plus 39 lignes.
+   */
+  valeurEcartsCentimes?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -173,15 +179,22 @@ function dessinerCadreComptage(page: PDFPage, polices: PolicesDessin): void {
  */
 function dessinerRangee(page: PDFPage, yBas: number, hauteur: number): void {
   const retrait = TABLEAU.retraitTrait;
-  cadre(page, {
-    x: TABLEAU.xGauche + retrait,
-    y: yBas,
-    largeur: TABLEAU.xDroite - TABLEAU.xGauche - 2 * retrait,
-    hauteur,
-  });
+  cadreRangee(page, TABLEAU.xGauche, TABLEAU.xDroite, yBas, hauteur);
   for (const borne of BORNES_COLONNES.slice(1, -1)) {
     traitVertical(page, { x: borne - retrait, y1: yBas, y2: yBas + hauteur });
   }
+}
+
+/** Cadre d'une rangée entre deux bornes, en retrait d'un demi-trait comme DBS. */
+function cadreRangee(
+  page: PDFPage,
+  xGauche: number,
+  xDroite: number,
+  yBas: number,
+  hauteur: number,
+): void {
+  const retrait = TABLEAU.retraitTrait;
+  cadre(page, { x: xGauche + retrait, y: yBas, largeur: xDroite - xGauche - 2 * retrait, hauteur });
 }
 
 function dessinerIntitules(page: PDFPage, polices: PolicesDessin): void {
@@ -203,7 +216,10 @@ function dessinerIntitules(page: PDFPage, polices: PolicesDessin): void {
   }
 }
 
-/** Texte d'une cellule ; Qté théo. et Comptag restent vides (RG-07, comptage à l'aveugle). */
+/**
+ * Texte d'une cellule (RG-07) : Qté compt remplie au format DBS (« 14,00 », « -1,00 »,
+ * « 0,00 », jamais vide) ; Comptag reste vide, complété au stylo.
+ */
 function texteCellule(ligne: LigneComptage, cle: CleColonne): string {
   switch (cle) {
     case 'fournisseur':
@@ -216,7 +232,9 @@ function texteCellule(ligne: LigneComptage, cle: CleColonne): string {
       return ligne.designation;
     case 'casier':
       return ligne.casier;
-    case 'qteTheo':
+    case 'qteCompt':
+      // Centièmes de quantité : même format que les centimes (2 décimales, milliers espacés).
+      return formaterCentimes(ligne.qteComptCentiemes);
     case 'comptage':
       return '';
     case 'pmp':
@@ -266,6 +284,35 @@ function dessinerLigne(
   }
 }
 
+/**
+ * Rangée « Valeur des écarts » à l'index `index` du tableau (juste sous la dernière ligne) :
+ * cadre Casier → bord droit, libellé et montant en gras (voir VALEUR_ECARTS).
+ */
+function dessinerValeurEcarts(
+  page: PDFPage,
+  index: number,
+  valeurCentimes: number,
+  polices: PolicesDessin,
+): void {
+  const { lignes } = TABLEAU;
+  const yBas = yBasLigne(index);
+  cadreRangee(page, VALEUR_ECARTS.xGauche, VALEUR_ECARTS.xDroite, yBas, lignes.hauteurCellule);
+  const yTexte = yBas + lignes.decalageTexte;
+  const style = { y: yTexte, taille: VALEUR_ECARTS.taille, graisse: VALEUR_ECARTS.graisse };
+  ecrire(
+    page,
+    VALEUR_ECARTS.libelle,
+    { ...style, x: VALEUR_ECARTS.xLibelle, alignement: 'centre' },
+    polices,
+  );
+  ecrire(
+    page,
+    formaterCentimes(valeurCentimes),
+    { ...style, x: VALEUR_ECARTS.xMontant, alignement: 'droite' },
+    polices,
+  );
+}
+
 function dessinerPied(page: PDFPage, entete: EnTeteInventaire, polices: PolicesDessin): void {
   traitHorizontal(page, PIED.trait);
   ecrire(page, entete.piedGauche, PIED.gauche, polices);
@@ -277,15 +324,19 @@ function dessinerPied(page: PDFPage, entete: EnTeteInventaire, polices: PolicesD
  * quadrillées : sur la dernière page, comme DBS, les rangées inutilisées ne sont pas tracées.
  */
 export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
-  if (contexte.lignes.length > TABLEAU.lignes.nombre) {
-    throw new RangeError(
-      `${contexte.lignes.length} lignes pour une page de ${TABLEAU.lignes.nombre} au plus`,
-    );
+  const valeurEcarts = contexte.valeurEcartsCentimes ?? null;
+  // La rangée « Valeur des écarts » occupe une rangée du tableau.
+  const nbRangees = contexte.lignes.length + (valeurEcarts === null ? 0 : 1);
+  if (nbRangees > TABLEAU.lignes.nombre) {
+    throw new RangeError(`${nbRangees} rangées pour une page de ${TABLEAU.lignes.nombre} au plus`);
   }
   dessinerEnTete(page, contexte, polices);
   dessinerFiltres(page, polices);
   dessinerCadreComptage(page, polices);
   dessinerIntitules(page, polices);
   contexte.lignes.forEach((ligne, index) => dessinerLigne(page, ligne, index, polices));
+  if (valeurEcarts !== null) {
+    dessinerValeurEcarts(page, contexte.lignes.length, valeurEcarts, polices);
+  }
   dessinerPied(page, contexte.entete, polices);
 }

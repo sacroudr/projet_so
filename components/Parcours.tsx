@@ -8,6 +8,7 @@ import {
   type ResultatTraitement,
 } from '@/lib/app/traiterFichier';
 import type { Anomalie, LigneComptage, ResultatLecture } from '@/lib/domain/types';
+import { formaterCentimes } from '@/lib/extraction/nombres';
 import { Actions } from './Actions';
 import { Anomalies } from './Anomalies';
 import { Apercu } from './Apercu';
@@ -281,6 +282,14 @@ function Succes({
             <dd data-testid="site" className="font-medium break-words">
               {recapitulatif.site}
             </dd>
+            {recapitulatif.valeurEcartsCentimes !== null && (
+              <>
+                <dt className="text-slate-500">Valeur des écarts</dt>
+                <dd data-testid="valeur-ecarts" className="font-medium tabular-nums">
+                  {formaterCentimes(recapitulatif.valeurEcartsCentimes)}
+                </dd>
+              </>
+            )}
             <dt className="text-slate-500">Fichier</dt>
             <dd className="break-all text-slate-700">{etat.nomFichier}</dd>
           </dl>
@@ -304,7 +313,7 @@ function Succes({
         <h3 className="text-base font-semibold text-slate-800">
           Aperçu, dans l’ordre d’impression
         </h3>
-        <Apercu lignes={etat.lignes} />
+        <Apercu lignes={etat.lignes} valeurEcartsCentimes={recapitulatif.valeurEcartsCentimes} />
       </div>
     </section>
   );

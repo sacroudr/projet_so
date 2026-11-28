@@ -29,7 +29,7 @@ describe('gabarit — cohérence géométrique', () => {
       'Référence',
       'Désignation',
       'Casier',
-      'Qté théo.',
+      'Qté compt',
       'Comptag',
       'PMP',
     ]);
@@ -93,9 +93,9 @@ describe('gabarit — cohérence géométrique', () => {
     }
   });
 
-  it('PMP et Qté théo. alignés à droite, colonnes texte à gauche', () => {
+  it('PMP et Qté compt alignés à droite, colonnes texte à gauche', () => {
     const alignement = (cle: CleColonne) => COLONNES.find((c) => c.cle === cle)?.alignement;
-    expect(alignement('qteTheo')).toBe('droite');
+    expect(alignement('qteCompt')).toBe('droite');
     expect(alignement('pmp')).toBe('droite');
     for (const cle of [
       'fournisseur',
