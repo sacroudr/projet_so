@@ -1,0 +1,148 @@
+# Liste de comptage
+
+> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS.
+
+## Overview
+
+L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, trie les articles comme DBS (sans casier en tête, puis par casier et référence) et produit un PDF A4 au gabarit DBS, à télécharger ou à imprimer.
+
+- **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
+- **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
+- **Périmètre fonctionnel** : `../docs/requirements.md` · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
+
+## Tech Stack
+
+| Rôle | Choix |
+| --- | --- |
+| Framework | Next.js 15 (App Router), React 19, TypeScript 5.9 |
+| Style | Tailwind CSS 4 |
+| Lecture PDF | pdf.js (`pdfjs-dist`), chargé côté client, worker servi par le site |
+| Génération PDF | pdf-lib 1.17 + `@pdf-lib/fontkit` (police Arimo, incluse dans `public/fonts/`) |
+| Tests | Vitest (unitaires et fichiers d'or), Playwright (bout en bout) |
+| Qualité | ESLint (config Next.js), Prettier |
+| Hébergement | Vercel |
+
+## Prerequisites
+
+- **Node.js ≥ 22.13** (champ `engines` de `package.json`).
+- npm (livré avec Node.js).
+- Pour les tests de bout en bout : un navigateur Chromium installé par Playwright (voir ci-dessous).
+
+## Installation
+
+```bash
+npm ci                              # installe les dépendances et copie le worker pdf.js dans public/
+npx playwright install chromium     # une seule fois, uniquement pour les tests de bout en bout
+npm run dev                         # http://localhost:3000
+```
+
+`npm ci` exécute `scripts/copier-worker.mjs` (hook `postinstall`) : le fichier `public/pdf.worker.min.mjs` est copié depuis `pdfjs-dist`. Il est ignoré par git et recopié avant chaque `dev` et `build`.
+
+## Configuration
+
+Aucune variable d'environnement n'est requise : le traitement se fait dans le navigateur.
+
+| Variable | Obligatoire | Rôle |
+| --- | --- | --- |
+| `PORT` | non (défaut `3107` pour Playwright) | port du serveur lancé par `npm run test:e2e`. Voir `.env.example`. |
+| `E2E_REUTILISER_SERVEUR=1` | non | réutilise un serveur déjà lancé pour les tests de bout en bout. |
+| `CI` | non | active les réessais et le reporter GitHub de Playwright. |
+
+## Usage
+
+1. Lancez `npm run dev` puis ouvrez `http://localhost:3000`.
+2. Déposez le PDF « Ecarts d'inventaire » (un seul fichier, 10 Mo maximum, 200 pages maximum).
+3. Vérifiez le récapitulatif et l'aperçu, puis téléchargez ou imprimez la liste (A4, taille réelle).
+
+Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`. Les constats de la liste non générée (contrôles de cohérence) sont formulés dans `lib/validation/controles.ts` et `lib/extraction/lireEcarts.ts`.
+
+## Scripts
+
+| Script | Rôle |
+| --- | --- |
+| `npm run dev` | serveur de développement (copie le worker avant) |
+| `npm run build` | build de production (copie le worker avant) |
+| `npm start` | serveur de production (après `npm run build`) |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | `tsc --noEmit` (TypeScript strict) |
+| `npm test` | tests unitaires Vitest (`tests/unit`) |
+| `npm run test:e2e` | tests Playwright (`tests/e2e`) : lance son propre `npm run start` sur le port 3107 ; **build requis**. Écrit les captures dans `../sorties/apercus/ui-*.png`. |
+| `npm run format` | Prettier |
+| `npx tsx scripts/generer-attendus.ts` | régénère les fichiers d'or `tests/attendus/*.json` (à revérifier à la main) |
+| `npx tsx scripts/generer-exemples.ts` | génère les listes des exemples dans `../sorties/` (date fixe 26/11/2026 14:30) |
+| `npx tsx scripts/rendre-apercus.ts` | rend des pages PDF en PNG : `<dossier> <pdf>:<page\|last>[:nom] …` |
+
+## Structure
+
+```
+app/                  layout (lang="fr", noindex), page unique, Tailwind (globals.css)
+components/           composants client : Parcours (écran), Dropzone, Apercu, Anomalies, Actions
+lib/                  logique pure, testable sans navigateur
+  app/                traiterFichier.ts : orchestration (dépôt → lecture → contrôles → tri → PDF)
+  domain/             types.ts, mapping.ts, tri.ts
+  extraction/         lecture pdf.js : chargerPdf, pages, colonnes, lignes, nombres, lireEcarts
+  validation/         controles.ts : contrôles de cohérence
+  generation/         gabarit.ts (coordonnées DBS), dessinerPage.ts, genererListeComptage.ts
+  messages.ts         textes d'erreur affichés (français)
+  erreurs.ts          classes d'erreur (ErreurLecture, FormatInvalideError)
+public/               fonts/ (Arimo, licence OFL), robots.txt, pdf.worker.min.mjs (généré)
+scripts/              copier-worker.mjs, mesurer-gabarit.ts, generer-attendus.ts,
+                      generer-exemples.ts, rendre-apercus.ts, mesures-modele.json
+tests/
+  fixtures/           exemple1-3.pdf (états d'écarts), modele.pdf (liste de comptage DBS)
+  attendus/           fichiers d'or JSON (exemple1-3)
+  unit/               *.test.ts (Vitest)
+  e2e/                *.spec.ts (Playwright)
+next.config.ts        en-têtes de sécurité (CSP, nosniff, no-referrer, noindex)
+.vercelignore         fichiers exclus du déploiement Vercel (voir Déploiement)
+```
+
+Conventions :
+
+- montants en **centimes** et quantités en **centièmes**, en entiers (`number`) ;
+- tri des chaînes caractère par caractère (ordre DBS), jamais `localeCompare` ;
+- versions de dépendances **figées** (`.npmrc` : `save-exact=true`) et `package-lock.json` commité.
+
+## Architecture
+
+Le flux de bout en bout (dépôt, lecture, contrôles, tri, génération, téléchargement) est décrit par un diagramme Mermaid dans `../docs/architecture.md` (§3).
+
+## Running Tests
+
+```bash
+npm test                  # unitaires : mapping, tri, contrôles, extraction, génération, robustesse
+npm run build             # requis avant les tests de bout en bout
+npm run test:e2e          # parcours, sécurité et robustesse, à 1280×800 et 2560×1440
+npm run typecheck && npm run lint
+```
+
+Les tests de bout en bout vérifient notamment qu'aucune requête n'est envoyée vers un tiers pendant le traitement.
+
+## Deployment
+
+Hébergement prévu sur **Vercel** (offre Hobby, outil gratuit et non commercialisé, décision du 26/11/2026 : `../docs/architecture.md` §1).
+
+Prérequis : Node.js ≥ 22.13, connexion à un compte Vercel (`npx vercel login` la première fois).
+
+Depuis le dossier `liste-comptage/` :
+
+```bash
+npx vercel          # déploiement de prévisualisation (répondre aux questions pour lier le projet)
+npx vercel --prod   # mise en production
+```
+
+Points à connaître :
+
+- Le build exécuté par Vercel est `npm run build` (le worker pdf.js est copié par le hook `prebuild`). Next.js est détecté automatiquement.
+- **`.vercelignore` exclut `tests/`** : les PDF de test (données réelles de l'entreprise, dans `tests/fixtures/`), `test-results/`, `playwright-report/`, `scripts/mesures-modele.json` et les fichiers `.env*` (sauf `.env.example`) ne sont jamais envoyés. Le site n'en a pas besoin pour être construit. Ne retirez pas cette règle.
+- Les en-têtes de sécurité (CSP, `X-Robots-Tag`, HSTS en production) sont posés par `next.config.ts`.
+- Le dossier `.vercel/` est ignoré par git.
+
+## Contributing
+
+Lisez `../docs/requirements.md` et `../docs/architecture.md` avant de modifier le comportement. Avant une demande de fusion : `npm run typecheck`, `npm run lint`, `npm test`, puis `npm run test:e2e` si l'interface ou la génération change.
+
+## License
+
+<!-- TODO: verify : projet privé (package.json "private": true). Aucune licence n'est définie à ce jour. -->
+Projet privé, non publié. Aucune licence n'est accordée à ce jour.

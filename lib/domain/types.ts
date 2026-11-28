@@ -1,0 +1,93 @@
+/**
+ * Types du domaine. Montants en centimes et quantités en centièmes, entiers,
+ * pour éviter toute erreur d'arrondi flottant (architecture.md §4).
+ */
+
+export type Edition = 'partielle' | 'definitive';
+
+/** En-tête et pied de page lus dans l'état « Ecarts d'inventaire ». */
+export interface EnTeteInventaire {
+  /**
+   * Texte « Inventaire du … » tel qu'affiché, préfixe compris
+   * (ex. « Inventaire du 14/09/2026 à 07:32 »), identique sur toutes les pages.
+   */
+  dateInventaire: string;
+  edition: Edition;
+  /** Pied de page gauche, repris tel quel (société - site - utilisateur). */
+  piedGauche: string;
+  /** Pied de page droit, repris tel quel (ex. « Dealer Business DBS 17 17.01n »). */
+  piedDroit: string;
+}
+
+/** Une ligne article du tableau « Ecarts d'inventaire ». */
+export interface LigneEcart {
+  /** Numéro de page (1-based) du PDF source. */
+  page: number;
+  fournisseur: string;
+  constructeur: string;
+  reference: string;
+  designation: string;
+  /** Localisation (casier) ; chaîne vide si absente. */
+  localisation: string;
+  famille: string;
+  /** Date (ou date / heure) telle qu'affichée, `jj/mm/aaaa[ hh:mm]`. */
+  date: string;
+  qteTheoCentiemes: number;
+  qteComptCentiemes: number;
+  qteStockCentiemes: number;
+  ecartCentiemes: number;
+  pmpCentimes: number;
+  /** Mont. Ecart ; null quand la cellule est vide (PMP = 0). */
+  montantEcartCentimes: number | null;
+  /** Texte brut de la ligne, pour les messages d'anomalie. */
+  texteBrut: string;
+}
+
+/** Une ligne de la liste de comptage générée (RG-04 à RG-08). */
+export interface LigneComptage {
+  fournisseur: string;
+  constructeur: string;
+  reference: string;
+  designation: string;
+  /** = Localisation de l'état d'écarts. */
+  casier: string;
+  pmpCentimes: number;
+}
+
+/**
+ * Portée d'une anomalie : « ligne » = une ligne du tableau en cause (texte brut affiché) ;
+ * « etat » = constat global sur l'état (colonnes introuvables, dates, comptage des lignes).
+ */
+export type PorteeAnomalie = 'ligne' | 'etat';
+
+/** Ligne non reconnue ou incohérence détectée. */
+export interface Anomalie {
+  page: number;
+  texteBrut: string;
+  raison: string;
+  /** true : la génération est bloquée (RG-15). */
+  bloquante: boolean;
+  portee: PorteeAnomalie;
+}
+
+/** Constats de lecture utilisés par les contrôles de cohérence (architecture.md §5). */
+export interface DiagnosticLecture {
+  /** Numéros (1-based) des pages « Ecarts d'inventaire » lues. */
+  pagesEcarts: number[];
+  /** Numéros des pages d'un autre état, ignorées (ex. « Réajustement valeur stock »). */
+  pagesIgnorees: number[];
+  /** Textes « Inventaire du … » distincts trouvés sur les pages d'écarts. */
+  datesInventaire: string[];
+  /** Nombre de cellules de la colonne Date contenant une date valide. */
+  nbDatesTrouvees: number;
+}
+
+/** Résultat complet de la lecture d'un état d'écarts. */
+export interface ResultatLecture {
+  entete: EnTeteInventaire;
+  lignes: LigneEcart[];
+  anomalies: Anomalie[];
+  /** « Valeur des écarts » lue en fin d'état ; null si introuvable. */
+  valeurEcartsCentimes: number | null;
+  diagnostic: DiagnosticLecture;
+}

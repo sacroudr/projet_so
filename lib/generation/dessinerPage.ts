@@ -1,0 +1,291 @@
+import { rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import type { EnTeteInventaire, LigneComptage } from '../domain/types';
+import { formaterCentimes } from '../extraction/nombres';
+import {
+  BORNES_COLONNES,
+  CADRE_COMPTAGE_SIGNATURE,
+  COLONNES,
+  ENTETE,
+  EPAISSEUR_TRAIT,
+  FILTRES,
+  PIED,
+  TABLEAU,
+  couperALaLargeur,
+  yBasLigne,
+  type CleColonne,
+  type Colonne,
+  type Graisse,
+  type PositionTexte,
+  type Rectangle,
+  type SegmentHorizontal,
+  type SegmentVertical,
+} from './gabarit';
+
+/** Caractère substitué à tout glyphe absent de la police (jamais de plantage). */
+export const CARACTERE_REMPLACEMENT = '?';
+const NOIR = rgb(0, 0, 0);
+/** Tabulations et retours à la ligne : pdf-lib couperait la ligne, on les aplatit en espaces. */
+const BLANCS_DE_CONTROLE = /[\t\n\r\f\v]/g;
+
+/** Police intégrée et jeu de points de code qu'elle couvre (cmap). */
+export interface PoliceDessin {
+  police: PDFFont;
+  caracteres: ReadonlySet<number>;
+}
+
+export type PolicesDessin = Readonly<Record<Graisse, PoliceDessin>>;
+
+export function preparerPolice(police: PDFFont): PoliceDessin {
+  return { police, caracteres: new Set(police.getCharacterSet()) };
+}
+
+/**
+ * Remplace par « ? » chaque caractère que la police ne sait pas dessiner (sinon pdf-lib
+ * produirait un glyphe .notdef invisible, voire lèverait une erreur d'encodage).
+ */
+export function assainirTexte(texte: string, police: PoliceDessin): string {
+  let resultat = '';
+  for (const caractere of texte.replace(BLANCS_DE_CONTROLE, ' ')) {
+    const code = caractere.codePointAt(0);
+    resultat +=
+      code !== undefined && police.caracteres.has(code) ? caractere : CARACTERE_REMPLACEMENT;
+  }
+  return resultat;
+}
+
+export interface ContextePage {
+  /** Numéro de page (1-based) affiché dans « Page n° X ». */
+  numeroPage: number;
+  entete: EnTeteInventaire;
+  /** « Le jj/mm/aaaa à hh:mm » (RG-13). */
+  dateGeneration: string;
+  /** Lignes de cette page (au plus TABLEAU.lignes.nombre). */
+  lignes: readonly LigneComptage[];
+}
+
+// ---------------------------------------------------------------------------
+// Primitives
+// ---------------------------------------------------------------------------
+
+function ecrire(
+  page: PDFPage,
+  texte: string,
+  position: PositionTexte,
+  polices: PolicesDessin,
+): void {
+  const { police } = polices[position.graisse];
+  const propre = assainirTexte(texte, polices[position.graisse]);
+  if (propre === '') return;
+  const largeur = police.widthOfTextAtSize(propre, position.taille);
+  const decalage =
+    position.alignement === 'gauche' ? 0 : position.alignement === 'droite' ? largeur : largeur / 2;
+  page.drawText(propre, {
+    x: position.x - decalage,
+    y: position.y,
+    size: position.taille,
+    font: police,
+    color: NOIR,
+  });
+}
+
+function cadre(page: PDFPage, rectangle: Rectangle): void {
+  page.drawRectangle({
+    x: rectangle.x,
+    y: rectangle.y,
+    width: rectangle.largeur,
+    height: rectangle.hauteur,
+    borderWidth: EPAISSEUR_TRAIT,
+    borderColor: NOIR,
+  });
+}
+
+function traitHorizontal(page: PDFPage, segment: SegmentHorizontal): void {
+  page.drawLine({
+    start: { x: segment.x1, y: segment.y },
+    end: { x: segment.x2, y: segment.y },
+    thickness: EPAISSEUR_TRAIT,
+    color: NOIR,
+  });
+}
+
+function traitVertical(page: PDFPage, segment: SegmentVertical): void {
+  page.drawLine({
+    start: { x: segment.x, y: segment.y1 },
+    end: { x: segment.x, y: segment.y2 },
+    thickness: EPAISSEUR_TRAIT,
+    color: NOIR,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Blocs du gabarit
+// ---------------------------------------------------------------------------
+
+function dessinerEnTete(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
+  ecrire(page, ENTETE.dealer.texte, ENTETE.dealer.position, polices);
+  ecrire(page, contexte.dateGeneration, ENTETE.dateGeneration.position, polices);
+  cadre(page, ENTETE.cadreTitre);
+  ecrire(page, ENTETE.titre.texte, ENTETE.titre.position, polices);
+  ecrire(page, contexte.entete.dateInventaire, ENTETE.inventaire.position, polices);
+  // RG-11 : numéro de listing laissé vide, complété au stylo.
+  ecrire(page, ENTETE.listing.texte, ENTETE.listing.position, polices);
+  ecrire(page, `${ENTETE.page.prefixe}${contexte.numeroPage}`, ENTETE.page.position, polices);
+}
+
+function dessinerFiltres(page: PDFPage, polices: PolicesDessin): void {
+  cadre(page, FILTRES.cadre);
+  traitHorizontal(page, FILTRES.separateur);
+  for (const ligne of FILTRES.lignes) {
+    ecrire(
+      page,
+      ligne.texte,
+      {
+        x: FILTRES.xTexte,
+        y: ligne.y,
+        alignement: 'gauche',
+        taille: FILTRES.taille,
+        graisse: FILTRES.graisse,
+      },
+      polices,
+    );
+  }
+}
+
+function dessinerCadreComptage(page: PDFPage, polices: PolicesDessin): void {
+  const bloc = CADRE_COMPTAGE_SIGNATURE;
+  cadre(page, bloc.cadre);
+  bloc.horizontales.forEach((segment) => traitHorizontal(page, segment));
+  bloc.verticales.forEach((segment) => traitVertical(page, segment));
+  for (const { texte, x, y } of bloc.textes) {
+    ecrire(
+      page,
+      texte,
+      { x, y, alignement: bloc.alignement, taille: bloc.taille, graisse: bloc.graisse },
+      polices,
+    );
+  }
+}
+
+/**
+ * Une rangée du tableau (intitulés ou article), comme DBS : cadre en retrait d'un
+ * demi-trait et séparateurs verticaux à (borne − demi-trait). Deux rangées voisines
+ * ont donc deux traits horizontaux accolés (voir TABLEAU.retraitTrait).
+ */
+function dessinerRangee(page: PDFPage, yBas: number, hauteur: number): void {
+  const retrait = TABLEAU.retraitTrait;
+  cadre(page, {
+    x: TABLEAU.xGauche + retrait,
+    y: yBas,
+    largeur: TABLEAU.xDroite - TABLEAU.xGauche - 2 * retrait,
+    hauteur,
+  });
+  for (const borne of BORNES_COLONNES.slice(1, -1)) {
+    traitVertical(page, { x: borne - retrait, y1: yBas, y2: yBas + hauteur });
+  }
+}
+
+function dessinerIntitules(page: PDFPage, polices: PolicesDessin): void {
+  const { enTete } = TABLEAU;
+  dessinerRangee(page, enTete.yBas, enTete.hauteur);
+  for (const colonne of COLONNES) {
+    ecrire(
+      page,
+      colonne.intitule,
+      {
+        x: (colonne.xGauche + colonne.xDroite) / 2,
+        y: enTete.yTexte,
+        alignement: enTete.alignement,
+        taille: enTete.taille,
+        graisse: enTete.graisse,
+      },
+      polices,
+    );
+  }
+}
+
+/** Texte d'une cellule ; Qté théo. et Comptag restent vides (RG-07, comptage à l'aveugle). */
+function texteCellule(ligne: LigneComptage, cle: CleColonne): string {
+  switch (cle) {
+    case 'fournisseur':
+      return ligne.fournisseur;
+    case 'constructeur':
+      return ligne.constructeur;
+    case 'reference':
+      return ligne.reference;
+    case 'designation':
+      return ligne.designation;
+    case 'casier':
+      return ligne.casier;
+    case 'qteTheo':
+    case 'comptage':
+      return '';
+    case 'pmp':
+      return formaterCentimes(ligne.pmpCentimes);
+  }
+}
+
+/**
+ * Texte assaini puis, pour les colonnes texte, coupé à la largeur utile au caractère
+ * près (RG-05). Un montant n'est jamais coupé : un PMP hors norme déborde vers la
+ * gauche plutôt que d'afficher une valeur fausse.
+ */
+function texteAjuste(texte: string, colonne: Colonne, police: PoliceDessin): string {
+  const propre = assainirTexte(texte, police);
+  if (colonne.alignement === 'droite') return propre;
+  const taille = TABLEAU.lignes.taille;
+  return couperALaLargeur(propre, colonne.largeurUtile, (t) =>
+    police.police.widthOfTextAtSize(t, taille),
+  );
+}
+
+function dessinerLigne(
+  page: PDFPage,
+  ligne: LigneComptage,
+  index: number,
+  polices: PolicesDessin,
+): void {
+  const { lignes } = TABLEAU;
+  const yBas = yBasLigne(index);
+  dessinerRangee(page, yBas, lignes.hauteurCellule);
+  const police = polices[lignes.graisse];
+  for (const colonne of COLONNES) {
+    const texte = texteAjuste(texteCellule(ligne, colonne.cle), colonne, police);
+    if (texte === '') continue;
+    ecrire(
+      page,
+      texte,
+      {
+        x: colonne.xTexte,
+        y: yBas + lignes.decalageTexte,
+        alignement: colonne.alignement,
+        taille: lignes.taille,
+        graisse: lignes.graisse,
+      },
+      polices,
+    );
+  }
+}
+
+function dessinerPied(page: PDFPage, entete: EnTeteInventaire, polices: PolicesDessin): void {
+  traitHorizontal(page, PIED.trait);
+  ecrire(page, entete.piedGauche, PIED.gauche, polices);
+  ecrire(page, entete.piedDroit, PIED.droite, polices);
+}
+
+/**
+ * Dessine une page complète du gabarit DBS. Seules les lignes fournies sont
+ * quadrillées : sur la dernière page, comme DBS, les rangées inutilisées ne sont pas tracées.
+ */
+export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: PolicesDessin): void {
+  if (contexte.lignes.length > TABLEAU.lignes.nombre) {
+    throw new RangeError(
+      `${contexte.lignes.length} lignes pour une page de ${TABLEAU.lignes.nombre} au plus`,
+    );
+  }
+  dessinerEnTete(page, contexte, polices);
+  dessinerFiltres(page, polices);
+  dessinerCadreComptage(page, polices);
+  dessinerIntitules(page, polices);
+  contexte.lignes.forEach((ligne, index) => dessinerLigne(page, ligne, index, polices));
+  dessinerPied(page, contexte.entete, polices);
+}

@@ -1,0 +1,8 @@
+# Ne jamais envoyer à Vercel les PDF d'exemple (données réelles de l'entreprise)
+# ni les fichiers de test : le site n'en a pas besoin pour être construit.
+tests/
+test-results/
+playwright-report/
+scripts/mesures-modele.json
+.env*
+!.env.example

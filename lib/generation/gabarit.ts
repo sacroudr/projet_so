@@ -1,0 +1,485 @@
+/**
+ * Gabarit DBS de la « Liste de comptage » (architecture.md §6, RG-04, RG-12 à RG-14).
+ *
+ * Valeurs mesurées sur tests/fixtures/modele.pdf avec scripts/mesurer-gabarit.ts
+ * (sortie brute : scripts/mesures-modele.json). Pages 1, 2 et 3 : tracés
+ * strictement identiques ; dernière page (28) : seules les lignes utilisées
+ * sont quadrillées.
+ *
+ * Conventions :
+ *  - points PDF, origine en bas à gauche (repère pdf-lib) ;
+ *  - `y` d'un texte = ligne de base ;
+ *  - `x` d'un texte = début (alignement gauche), fin (droite) ou centre (centre) ;
+ *  - les rectangles sont donnés par l'axe de leur trait (pdf-lib `drawRectangle`
+ *    avec `borderWidth` trace lui aussi centré sur le contour).
+ *
+ * DBS raisonne en millimètres : origine du dessin à 10 mm du bord gauche et du
+ * haut, trait de 0,1 mm, pas de ligne de 5 mm, colonnes sur une grille entière
+ * en mm. Les écarts de ±0,28 pt constatés d'une ligne à l'autre du modèle sont
+ * des arrondis de DBS, invisibles : on retient la grille théorique.
+ */
+
+const POINTS_PAR_MM = 72 / 25.4;
+/** Convertit des millimètres en points, arrondi au centième. */
+const mm = (millimetres: number): number => Math.round(millimetres * POINTS_PAR_MM * 100) / 100;
+
+// ---------------------------------------------------------------------------
+// Page, traits, polices
+// ---------------------------------------------------------------------------
+
+/** A4 portrait, mesuré 595,2756 × 841,8898 pt. */
+export const PAGE = { largeur: mm(210), hauteur: mm(297) } as const;
+
+/** Épaisseur unique de tous les traits du modèle : 0,283 pt (0,1 mm). */
+export const EPAISSEUR_TRAIT = 0.283;
+const DEMI_TRAIT = EPAISSEUR_TRAIT / 2;
+
+/** Polices DBS : Helvetica / Helvetica-Bold (non intégrées), remplacées par Arimo (métriques Arial). */
+export type Graisse = 'normale' | 'grasse';
+export const FICHIERS_POLICE: Readonly<Record<Graisse, string>> = {
+  normale: '/fonts/Arimo-Regular.ttf',
+  grasse: '/fonts/Arimo-Bold.ttf',
+};
+
+/** Tailles de police mesurées (pt). Le titre fait 26 pt (et non ≈ 22 pt comme estimé). */
+export const TAILLES_POLICE = {
+  titre: 26,
+  entete: 10,
+  cadres: 8,
+  intitulesColonnes: 8,
+  corps: 7,
+  pied: 8,
+} as const;
+
+export type Alignement = 'gauche' | 'droite' | 'centre';
+
+export interface PositionTexte {
+  /** Début, fin ou centre du texte selon `alignement`. */
+  x: number;
+  /** Ligne de base. */
+  y: number;
+  alignement: Alignement;
+  taille: number;
+  graisse: Graisse;
+}
+
+export interface Rectangle {
+  x: number;
+  y: number;
+  largeur: number;
+  hauteur: number;
+}
+
+export interface SegmentHorizontal {
+  x1: number;
+  x2: number;
+  y: number;
+}
+
+export interface SegmentVertical {
+  x: number;
+  y1: number;
+  y2: number;
+}
+
+// ---------------------------------------------------------------------------
+// Marges
+// ---------------------------------------------------------------------------
+
+/**
+ * Marges du dessin : 10 mm à gauche, à droite et en haut. Les textes sont
+ * décalés de ≈ 1 mm à l'intérieur des cadres (31,23 pt à gauche ; 564,19 pt
+ * pour la fin des textes alignés à droite : date, « Page n° », PMP).
+ */
+export const MARGES = {
+  gauche: mm(10),
+  droite: PAGE.largeur - mm(10),
+  haut: PAGE.hauteur - mm(10),
+  texteGauche: 31.23,
+  texteDroite: 564.19,
+} as const;
+
+const CENTRE_PAGE = PAGE.largeur / 2;
+
+// ---------------------------------------------------------------------------
+// En-tête (RG-13, RG-10, RG-14)
+// ---------------------------------------------------------------------------
+
+export const ENTETE = {
+  /** Texte fixe à gauche, Helvetica 10 normal. */
+  dealer: {
+    texte: 'Dealer Business DBS 1',
+    position: {
+      x: MARGES.texteGauche,
+      y: 803.11,
+      alignement: 'gauche',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'normale',
+    },
+  },
+  /** « Le jj/mm/aaaa à hh:mm » (date de génération), aligné à droite. */
+  dateGeneration: {
+    position: {
+      x: MARGES.texteDroite,
+      y: 803.11,
+      alignement: 'droite',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'normale',
+    },
+  },
+  /** Cadre du titre : 10 → 200 mm, 11 mm de haut. */
+  cadreTitre: { x: 28.49, y: 767.99, largeur: 538.3, hauteur: 30.9 } satisfies Rectangle,
+  /** Centré sur la page (mesuré : centre 297,60 pt). */
+  titre: {
+    texte: 'LISTE DE COMPTAGE',
+    position: {
+      x: CENTRE_PAGE,
+      y: 774.07,
+      alignement: 'centre',
+      taille: TAILLES_POLICE.titre,
+      graisse: 'grasse',
+    },
+  },
+  /** « Inventaire du jj/mm/aaaa à hh:mm » repris du fichier d'écarts (RG-10), centré. */
+  inventaire: {
+    position: {
+      x: CENTRE_PAGE,
+      y: 757.27,
+      alignement: 'centre',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'grasse',
+    },
+  },
+  /** Le modèle affiche « Listing n° 1 » ; la liste générée laisse le numéro vide. */
+  listing: {
+    texte: 'Listing n°',
+    position: {
+      x: MARGES.texteGauche,
+      y: 743.11,
+      alignement: 'gauche',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'grasse',
+    },
+  },
+  /** « Page n° X », aligné à droite. */
+  page: {
+    prefixe: 'Page n° ',
+    position: {
+      x: MARGES.texteDroite,
+      y: 743.11,
+      alignement: 'droite',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'grasse',
+    },
+  },
+} as const satisfies Record<
+  string,
+  { texte?: string; prefixe?: string; position: PositionTexte } | Rectangle
+>;
+
+// ---------------------------------------------------------------------------
+// Bloc des 7 filtres (gauche)
+// ---------------------------------------------------------------------------
+
+const X_TEXTE_FILTRES = MARGES.texteGauche;
+
+/**
+ * Cadre unique de 28,49 à 357,02 pt (10 → 126 mm), avec un trait horizontal
+ * sous la première ligne « Tri par casier et référence ». Les 6 autres lignes
+ * ne sont pas séparées. Textes Helvetica-Bold 8, lignes de base mesurées
+ * (pas ≈ 14,17 pt, la dernière ligne est un peu plus serrée).
+ */
+export const FILTRES = {
+  cadre: { x: 28.49, y: 641.78, largeur: 328.53, hauteur: 97.58 } satisfies Rectangle,
+  separateur: { x1: 28.49, x2: 357.02, y: 725.47 } satisfies SegmentHorizontal,
+  lignes: [
+    { texte: 'Tri par casier et référence', y: 729.67 },
+    { texte: 'Tous les constructeurs', y: 715.51 },
+    { texte: 'Tous les fournisseurs', y: 701.23 },
+    { texte: 'Tous les casiers', y: 687.07 },
+    { texte: 'Toutes les familles', y: 672.91 },
+    { texte: 'Toutes les sous-familles', y: 658.75 },
+    { texte: 'Toutes les références', y: 645.91 },
+  ],
+  xTexte: X_TEXTE_FILTRES,
+  taille: TAILLES_POLICE.cadres,
+  graisse: 'grasse',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Cadre Comptage / Date / Heure / Signature (droite)
+// ---------------------------------------------------------------------------
+
+const CADRE_COMPTAGE: Rectangle = { x: 362.98, y: 641.78, largeur: 203.81, hauteur: 96.75 };
+const CENTRE_CADRE_COMPTAGE = CADRE_COMPTAGE.x + CADRE_COMPTAGE.largeur / 2;
+const X_COMPTAGE_DATE_VALEUR = 405.21;
+const X_COMPTAGE_HEURE = 464.74;
+const X_COMPTAGE_HEURE_VALEUR = 510.09;
+const Y_COMPTAGE_SOUS_TITRE = 725.23;
+const Y_COMPTAGE_SOUS_DATE = 711.06;
+const Y_COMPTAGE_SOUS_SIGNATURE = 696.89;
+
+/**
+ * De haut en bas : « Comptage » (centré) ; ligne Date | (valeur) | Heure | (valeur) ;
+ * « Signature de la personne qui compte » (centré) ; grande zone vide pour signer.
+ */
+export const CADRE_COMPTAGE_SIGNATURE = {
+  cadre: CADRE_COMPTAGE,
+  horizontales: [
+    {
+      x1: CADRE_COMPTAGE.x,
+      x2: CADRE_COMPTAGE.x + CADRE_COMPTAGE.largeur,
+      y: Y_COMPTAGE_SOUS_TITRE,
+    },
+    {
+      x1: CADRE_COMPTAGE.x,
+      x2: CADRE_COMPTAGE.x + CADRE_COMPTAGE.largeur,
+      y: Y_COMPTAGE_SOUS_DATE,
+    },
+    {
+      x1: CADRE_COMPTAGE.x,
+      x2: CADRE_COMPTAGE.x + CADRE_COMPTAGE.largeur,
+      y: Y_COMPTAGE_SOUS_SIGNATURE,
+    },
+  ] satisfies SegmentHorizontal[],
+  /** Séparateurs de la ligne Date / Heure. */
+  verticales: [X_COMPTAGE_DATE_VALEUR, X_COMPTAGE_HEURE, X_COMPTAGE_HEURE_VALEUR].map(
+    (x): SegmentVertical => ({ x, y1: Y_COMPTAGE_SOUS_DATE, y2: Y_COMPTAGE_SOUS_TITRE }),
+  ),
+  textes: [
+    { texte: 'Comptage', x: CENTRE_CADRE_COMPTAGE, y: 729.43 },
+    { texte: 'Date', x: (CADRE_COMPTAGE.x + X_COMPTAGE_DATE_VALEUR) / 2, y: 715.27 },
+    { texte: 'Heure', x: (X_COMPTAGE_HEURE + X_COMPTAGE_HEURE_VALEUR) / 2, y: 715.27 },
+    { texte: 'Signature de la personne qui compte', x: CENTRE_CADRE_COMPTAGE, y: 700.99 },
+  ],
+  alignement: 'centre',
+  taille: TAILLES_POLICE.cadres,
+  graisse: 'grasse',
+} as const;
+
+// ---------------------------------------------------------------------------
+// Tableau (RG-04 à RG-08, RG-14)
+// ---------------------------------------------------------------------------
+
+export type CleColonne =
+  | 'fournisseur'
+  | 'constructeur'
+  | 'reference'
+  | 'designation'
+  | 'casier'
+  | 'qteTheo'
+  | 'comptage'
+  | 'pmp';
+
+export interface Colonne {
+  cle: CleColonne;
+  intitule: string;
+  /** Bornes théoriques de la colonne (grille mm de DBS). */
+  xGauche: number;
+  xDroite: number;
+  largeur: number;
+  alignement: 'gauche' | 'droite';
+  /** Début du texte (alignement gauche) ou fin du texte (alignement droite), mesuré. */
+  xTexte: number;
+  /**
+   * Largeur maximale du texte, en points, mesurée en Arimo Regular 7 pt sans
+   * crénage (pdf-lib `widthOfTextAtSize`), espaces finaux exclus — voir
+   * {@link couperALaLargeur}.
+   */
+  largeurUtile: number;
+}
+
+/** Bornes des 8 colonnes en mm : 10 | 26 | 42 | 75 | 128 | 154 | 169 | 184 | 200 (total 190 mm). */
+const BORNES_COLONNES_MM = [10, 26, 42, 75, 128, 154, 169, 184, 200] as const;
+export const BORNES_COLONNES: readonly number[] = BORNES_COLONNES_MM.map(mm);
+
+/**
+ * Largeurs utiles calibrées sur le modèle (cf. TRONCATURE ci-dessous) :
+ *  - 16 mm (Fournis., Constr.) : affichés ≤ 40,06 (« ANTARES D », « FRANCE PA »),
+ *    rejetés ≥ 40,83 (« CMC DISTRI », « AUTRES MA ») → 40,4 ;
+ *  - Désignation : affichés ≤ 147,03 (« 2 PATINS POLYAMIDE POUR PROFIL DE PO »),
+ *    rejetés ≥ 147,80 (« 1 CARTOUCHE CERAMIQUE Ø40 POUR MITI ») → 147,4 ;
+ *  - Référence, Casier : aucune troncature dans le modèle (max 58,0 et 59,6) ;
+ *    on applique la même marge droite que les colonnes de 16 mm (≈ 2,07 pt) ;
+ *  - colonnes numériques : jamais tronquées, valeur donnée comme garde-fou.
+ */
+const MARGE_DROITE_TRONCATURE = 2.07;
+const LARGEUR_UTILE_16_MM = 40.4;
+const LARGEUR_UTILE_DESIGNATION = 147.4;
+/** Marge intérieure des textes numériques alignés à droite (mesurée : 2,73 à 2,83 pt). */
+const MARGE_TEXTE_DROITE = 2.83;
+const MARGE_TEXTE_GAUCHE_NUMERIQUE = 2.6;
+
+function bornes(index: number): { xGauche: number; xDroite: number; largeur: number } {
+  const xGauche = BORNES_COLONNES[index] ?? Number.NaN;
+  const xDroite = BORNES_COLONNES[index + 1] ?? Number.NaN;
+  return { xGauche, xDroite, largeur: Math.round((xDroite - xGauche) * 100) / 100 };
+}
+
+function colonneGauche(
+  index: number,
+  cle: CleColonne,
+  intitule: string,
+  xTexte: number,
+  largeurUtile?: number,
+): Colonne {
+  const b = bornes(index);
+  return {
+    cle,
+    intitule,
+    ...b,
+    alignement: 'gauche',
+    xTexte,
+    largeurUtile:
+      largeurUtile ?? Math.round((b.xDroite - xTexte - MARGE_DROITE_TRONCATURE) * 100) / 100,
+  };
+}
+
+function colonneDroite(index: number, cle: CleColonne, intitule: string, xTexte?: number): Colonne {
+  const b = bornes(index);
+  const fin = xTexte ?? Math.round((b.xDroite - MARGE_TEXTE_DROITE) * 100) / 100;
+  return {
+    cle,
+    intitule,
+    ...b,
+    alignement: 'droite',
+    xTexte: fin,
+    largeurUtile: Math.round((fin - b.xGauche - MARGE_TEXTE_GAUCHE_NUMERIQUE) * 100) / 100,
+  };
+}
+
+/** Les 8 colonnes, dans l'ordre (RG-04). La dernière s'intitule « PMP » (RG-08), pas « PA ». */
+export const COLONNES: readonly Colonne[] = [
+  colonneGauche(0, 'fournisseur', 'Fournis.', 31.23, LARGEUR_UTILE_16_MM),
+  colonneGauche(1, 'constructeur', 'Constr.', 76.59, LARGEUR_UTILE_16_MM),
+  colonneGauche(2, 'reference', 'Référence', 121.59),
+  colonneGauche(3, 'designation', 'Désignation', 215.19, LARGEUR_UTILE_DESIGNATION),
+  colonneGauche(4, 'casier', 'Casier', 365.43),
+  colonneDroite(5, 'qteTheo', 'Qté théo.', 476.23),
+  colonneDroite(6, 'comptage', 'Comptag'),
+  colonneDroite(7, 'pmp', 'PMP', 564.2),
+];
+
+/**
+ * Pas vertical d'une ligne : 5 mm exactement (mesuré 14,17 pt). Non arrondi :
+ * l'erreur d'arrondi cumulée sur 40 lignes dépasserait 0,1 pt.
+ */
+const PAS_LIGNE = 5 * POINTS_PAR_MM;
+/** Bas de la ligne d'intitulés (trait inférieur) ; sa hauteur est celle d'une cellule. */
+const Y_BAS_ENTETE_TABLEAU = 620.01;
+
+export const TABLEAU = {
+  xGauche: BORNES_COLONNES[0] ?? Number.NaN,
+  xDroite: BORNES_COLONNES[BORNES_COLONNES.length - 1] ?? Number.NaN,
+  /**
+   * DBS dessine chaque cellule comme un cadre indépendant, en retrait d'un
+   * demi-trait : bords gauche/droit du tableau à 28,49 et 566,79 pt,
+   * séparateurs verticaux à (borne − demi-trait), et deux traits accolés
+   * entre deux lignes (haut de l'une, bas de l'autre), d'où un quadrillage
+   * horizontal visuellement deux fois plus épais que le vertical.
+   */
+  retraitTrait: DEMI_TRAIT,
+  enTete: {
+    yBas: Y_BAS_ENTETE_TABLEAU,
+    hauteur: 13.89,
+    /** Ligne de base des intitulés, centrés dans leur colonne. */
+    yTexte: 624.19,
+    alignement: 'centre',
+    taille: TAILLES_POLICE.intitulesColonnes,
+    graisse: 'grasse',
+  },
+  lignes: {
+    nombre: 40,
+    pas: PAS_LIGNE,
+    /** Bas (trait inférieur) de la 1re ligne ; ligne i : yBasPremiere − i × pas. */
+    yBasPremiere: 605.84,
+    /** Hauteur dessinée d'une cellule = pas − épaisseur de trait. */
+    hauteurCellule: 13.89,
+    /** Ligne de base du texte au-dessus du bas de la cellule. */
+    decalageTexte: 4.55,
+    taille: TAILLES_POLICE.corps,
+    graisse: 'normale',
+  },
+  /**
+   * Constat sur le modèle : la dernière page ne quadrille que les lignes
+   * utilisées (14 cellules sur la page 28). RG-14 fixe 40 lignes par page ;
+   * le choix final (cases vides ou non) revient au lot L2.
+   */
+  dernierePageLignesUtiliseesSeulement: true,
+} as const;
+
+/** Bas de la ligne d'index `index` (0 = première ligne article). */
+export function yBasLigne(index: number): number {
+  return TABLEAU.lignes.yBasPremiere - index * TABLEAU.lignes.pas;
+}
+
+// ---------------------------------------------------------------------------
+// Pied de page (RG-12)
+// ---------------------------------------------------------------------------
+
+export const PIED = {
+  /** Trait horizontal pleine largeur (10 → 200 mm). */
+  trait: { x1: mm(10), x2: 567.0, y: 42.41 } satisfies SegmentHorizontal,
+  /** Société - site - utilisateur, Helvetica-Bold 8 dans le modèle. */
+  gauche: {
+    x: MARGES.texteGauche,
+    y: 32.71,
+    alignement: 'gauche',
+    taille: TAILLES_POLICE.pied,
+    graisse: 'grasse',
+  },
+  /**
+   * Version DBS : absente du modèle, extrapolée (même ligne de base et même
+   * police que la partie gauche, alignée à droite comme la date et « Page n° »).
+   */
+  droite: {
+    x: MARGES.texteDroite,
+    y: 32.71,
+    alignement: 'droite',
+    taille: TAILLES_POLICE.pied,
+    graisse: 'grasse',
+  },
+} as const satisfies Record<string, PositionTexte | SegmentHorizontal>;
+
+// ---------------------------------------------------------------------------
+// Troncature à la DBS (RG-05)
+// ---------------------------------------------------------------------------
+
+/**
+ * Règle de troncature retenue (mesurée sur le modèle, cf. largeurs utiles) :
+ *
+ *  - DBS coupe **au caractère près** (au milieu d'un mot : « TRIGANO S »,
+ *    « CMC DISTR », « …POUR MIT »), **sans « … »** ni autre marque ;
+ *  - ce n'est pas un nombre de caractères (« EURO ACC » 8 car. coupé alors que
+ *    « CB DISTRIB » 10 car. passe) mais une **largeur** : on garde le plus long
+ *    préfixe dont la largeur, espaces finaux exclus, est ≤ `largeurUtile` ;
+ *  - un préfixe se terminant par une espace est conservé sans cette espace
+ *    (DBS la dessine, mais elle est invisible : « SUNROAD EQUIP… » → « SUNROAD »).
+ *
+ * Métrique : DBS place chaque glyphe Helvetica avec des avances quantifiées à
+ * 0,12 pt et un crénage par paires ; les largeurs utiles ont donc été
+ * calibrées en Arimo Regular 7 pt **sans crénage**, c.-à-d. exactement ce que
+ * mesure pdf-lib (`font.widthOfTextAtSize`), pour que la coupe corresponde
+ * à ce qui est dessiné. Les 4 pages mesurées du modèle sont toutes stables
+ * par cette règle (test tests/unit/gabarit.test.ts).
+ *
+ * « RESERVOIR D EGALISATION DE PRESSIO » (141,6 pt) n'est pas une coupe DBS :
+ * avec un « N » il ferait 146,6 pt, ce qui tiendrait encore — la valeur source
+ * est déjà tronquée.
+ */
+export type MesureTexte = (texte: string) => number;
+
+export function couperALaLargeur(texte: string, largeurMax: number, mesurer: MesureTexte): string {
+  const complet = texte.trimEnd();
+  if (mesurer(complet) <= largeurMax) return complet;
+
+  // Itération par point de code (Ø, °, É… restent entiers).
+  const caracteres = Array.from(complet);
+  let conserve = '';
+  for (let longueur = 1; longueur <= caracteres.length; longueur++) {
+    const prefixe = caracteres.slice(0, longueur).join('').trimEnd();
+    if (mesurer(prefixe) > largeurMax) break;
+    conserve = prefixe;
+  }
+  return conserve;
+}

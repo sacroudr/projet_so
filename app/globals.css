@@ -1,0 +1,48 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Arial, 'Liberation Sans', Arimo, Helvetica, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-slate-50 text-slate-900 antialiased;
+}
+
+/* Focus clavier toujours visible (§7 accessibilité). */
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-blue-700;
+}
+
+/* Titres focalisés par programme (annonce du résultat) : pas de cadre, ce ne sont pas des commandes. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Largeur de lecture : 1280 px → 4K (au-delà de ~1800 px, le tableau resterait trop étiré). */
+@utility conteneur {
+  @apply mx-auto w-full max-w-7xl px-8 2xl:max-w-[1760px] 2xl:px-12;
+}
+
+@utility bouton {
+  @apply inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility bouton-principal {
+  @apply bg-blue-700 text-white hover:bg-blue-800 active:bg-blue-900;
+}
+
+@utility bouton-secondaire {
+  @apply border border-slate-400 bg-white text-slate-900 hover:bg-slate-100;
+}
+
+@utility bouton-discret {
+  @apply text-blue-800 underline-offset-4 hover:bg-slate-100 hover:underline;
+}
+
+@utility encadre-erreur {
+  @apply rounded-md border border-red-300 border-l-4 border-l-red-700 bg-red-50 px-5 py-4 text-red-950;
+}

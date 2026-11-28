@@ -1,0 +1,31 @@
+# dépendances
+/node_modules
+
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# build
+/build
+
+# worker pdf.js copié depuis node_modules (scripts/copier-worker.mjs)
+/public/pdf.worker.min.mjs
+
+# tests
+/coverage
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
+# env
+.env*
+!.env.example
+
+# divers
+.DS_Store
+*.pem
+npm-debug.log*
+.vercel

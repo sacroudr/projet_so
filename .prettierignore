@@ -1,0 +1,7 @@
+.next
+node_modules
+public/pdf.worker.min.mjs
+tests/fixtures
+package-lock.json
+# Fichiers d'or générés par scripts/generer-attendus.ts
+tests/attendus/

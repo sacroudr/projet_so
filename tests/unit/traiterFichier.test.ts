@@ -1,0 +1,231 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  analyserLecture,
+  chargerPolices,
+  choisirFichier,
+  formaterRecapitulatif,
+  genererListe,
+  nbPagesSortie,
+  traiterFichiers,
+  URLS_POLICES,
+  viderCachePolices,
+  type FichierDepose,
+  type ResultatTraitement,
+  type Telecharger,
+} from '@/lib/app/traiterFichier';
+import type { ResultatLecture } from '@/lib/domain/types';
+import { TAILLE_MAX_OCTETS } from '@/lib/extraction/chargerPdf';
+import { chargeurNode } from '@/lib/extraction/pdfjsNode';
+import { MESSAGES } from '@/lib/messages';
+import { lireAttendu, lireFixture } from './outils/fixtures';
+
+const racine = fileURLToPath(new URL('../../', import.meta.url));
+
+/** Double de `File` : nom, taille et contenu. */
+function fichier(nom: string, contenu: Uint8Array, taille = contenu.length): FichierDepose {
+  return {
+    name: nom,
+    size: taille,
+    arrayBuffer: async () => contenu.slice().buffer,
+  };
+}
+
+const telechargerDisque: Telecharger = async (url) =>
+  new Uint8Array(readFileSync(join(racine, 'public', url)));
+
+function succes(resultat: ResultatTraitement): Extract<ResultatTraitement, { statut: 'succes' }> {
+  if (resultat.statut !== 'succes')
+    throw new Error(`échec inattendu : ${JSON.stringify(resultat)}`);
+  return resultat;
+}
+
+afterEach(() => viderCachePolices());
+
+describe('choisirFichier', () => {
+  it('accepte un fichier unique', () => {
+    expect(choisirFichier(['a'])).toEqual({ fichier: 'a' });
+  });
+  it('refuse plusieurs fichiers', () => {
+    expect(choisirFichier(['a', 'b'])).toEqual({ erreur: 'unSeulFichier' });
+  });
+  it('refuse une sélection vide', () => {
+    expect(choisirFichier([])).toEqual({ erreur: 'pasUnPdf' });
+  });
+});
+
+describe('traiterFichiers', () => {
+  it('exemple3 : 38 articles, 5 sans casier, 1 page, tri RG-09', async () => {
+    const progression: [number, number][] = [];
+    const resultat = succes(
+      await traiterFichiers([fichier('exemple3.pdf', lireFixture('exemple3.pdf'))], {
+        chargeur: chargeurNode,
+        surProgression: (lue, total) => progression.push([lue, total]),
+      }),
+    );
+    expect(resultat.recapitulatif).toEqual({
+      nbArticles: 38,
+      nbSansCasier: 5,
+      nbPages: 1,
+      dateInventaire: 'Inventaire du 14/09/2026 à 07:32',
+      site: "JACQUELINE SAS - 13 - CAMPING CAR DE L'ODON - Mathieu ROUSSELET",
+    });
+    expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
+      '38 articles · 5 sans casier · 1 page',
+    );
+    expect(resultat.lignes.slice(0, 5).map((l) => l.reference)).toEqual([
+      '55560000',
+      '801403',
+      '911520',
+      '915223',
+      'A0007796',
+    ]);
+    expect(resultat.lignes[5]?.casier).toBe('A02A00');
+    expect(resultat.lignes.at(-1)).toMatchObject({ reference: 'A0007713', casier: 'Z17' });
+    expect(progression).toEqual([[1, 1]]);
+  }, 30_000);
+
+  it('refuse un fichier qui n’est pas un PDF', async () => {
+    const texte = new TextEncoder().encode('Bonjour, ceci est un fichier texte.');
+    expect(await traiterFichiers([fichier('notes.pdf', texte)])).toEqual({
+      statut: 'erreur',
+      code: 'pasUnPdf',
+      message: MESSAGES.pasUnPdf,
+    });
+  });
+
+  it('refuse un fichier trop gros sans lire son contenu', async () => {
+    const lecture = vi.fn(async () => new ArrayBuffer(0));
+    const gros: FichierDepose = {
+      name: 'gros.pdf',
+      size: TAILLE_MAX_OCTETS + 1,
+      arrayBuffer: lecture,
+    };
+    expect(await traiterFichiers([gros])).toMatchObject({
+      statut: 'erreur',
+      code: 'tropVolumineux',
+    });
+    expect(lecture).not.toHaveBeenCalled();
+  });
+
+  it('accepte un fichier de exactement 10 Mo (limite incluse)', async () => {
+    const contenu = new TextEncoder().encode('pas un pdf');
+    const resultat = await traiterFichiers([fichier('x.pdf', contenu, TAILLE_MAX_OCTETS)]);
+    expect(resultat).toMatchObject({ code: 'pasUnPdf' });
+  });
+
+  it('refuse plusieurs fichiers', async () => {
+    const pdf = lireFixture('exemple3.pdf');
+    expect(await traiterFichiers([fichier('a.pdf', pdf), fichier('b.pdf', pdf)])).toEqual({
+      statut: 'erreur',
+      code: 'unSeulFichier',
+      message: MESSAGES.unSeulFichier,
+    });
+  });
+
+  it('refuse un fichier vide', async () => {
+    expect(await traiterFichiers([fichier('vide.pdf', new Uint8Array())])).toMatchObject({
+      code: 'videOuCorrompu',
+    });
+  });
+
+  it('refuse une liste de comptage DBS (modele.pdf)', async () => {
+    const resultat = await traiterFichiers([fichier('modele.pdf', lireFixture('modele.pdf'))], {
+      chargeur: chargeurNode,
+    });
+    expect(resultat).toMatchObject({ statut: 'erreur', code: 'pasEtatEcarts' });
+  }, 30_000);
+
+  it('PDF tronqué : message « vide ou corrompu »', async () => {
+    const tronque = lireFixture('exemple3.pdf').slice(0, 2000);
+    const resultat = await traiterFichiers([fichier('t.pdf', tronque)], { chargeur: chargeurNode });
+    expect(resultat).toMatchObject({ statut: 'erreur', code: 'videOuCorrompu' });
+  }, 30_000);
+});
+
+describe('analyserLecture', () => {
+  const lecture = lireAttendu<{ resultat: ResultatLecture }>('exemple3.json').resultat;
+
+  it('anomalie bloquante : liste des lignes en cause, pas de succès', () => {
+    const anomalie = {
+      page: 1,
+      texteBrut: 'XX ??',
+      raison: 'Ligne illisible',
+      bloquante: true,
+      portee: 'ligne' as const,
+    };
+    const resultat = analyserLecture({ ...lecture, anomalies: [anomalie] });
+    expect(resultat).toEqual({
+      statut: 'anomalies',
+      message: MESSAGES.lignesIllisibles,
+      anomalies: [anomalie],
+    });
+  });
+
+  it('aucun article : message RG-16', () => {
+    const vide = {
+      ...lecture,
+      lignes: [],
+      diagnostic: { ...lecture.diagnostic, nbDatesTrouvees: 0 },
+    };
+    expect(analyserLecture(vide)).toMatchObject({ statut: 'erreur', code: 'aucunArticle' });
+  });
+
+  it('avertissements non bloquants conservés', () => {
+    const doublon = lecture.lignes[0];
+    if (doublon === undefined) throw new Error('exemple3 vide');
+    const resultat = succes(
+      analyserLecture({
+        ...lecture,
+        lignes: [...lecture.lignes, doublon],
+        diagnostic: { ...lecture.diagnostic, nbDatesTrouvees: lecture.lignes.length + 1 },
+      }),
+    );
+    expect(resultat.avertissements).toHaveLength(1);
+    expect(resultat.avertissements[0]?.bloquante).toBe(false);
+  });
+});
+
+describe('nbPagesSortie', () => {
+  it.each([
+    [0, 1],
+    [38, 1],
+    [40, 1],
+    [41, 2],
+    [646, 17],
+  ])('%i lignes → %i pages', (lignes, pages) => {
+    expect(nbPagesSortie(lignes)).toBe(pages);
+  });
+});
+
+describe('polices et génération', () => {
+  it('polices téléchargées une seule fois (cache mémoire)', async () => {
+    const telecharger = vi.fn(telechargerDisque);
+    await chargerPolices(telecharger);
+    await chargerPolices(telecharger);
+    expect(telecharger.mock.calls.map(([url]) => url)).toEqual([
+      URLS_POLICES.regular,
+      URLS_POLICES.bold,
+    ]);
+  });
+
+  it('un échec de téléchargement n’est pas mis en cache', async () => {
+    await expect(
+      chargerPolices(async () => Promise.reject(new Error('hors ligne'))),
+    ).rejects.toThrow();
+    await expect(chargerPolices(telechargerDisque)).resolves.toHaveProperty('regular');
+  });
+
+  it('génère le PDF de exemple3 avec le nom attendu', async () => {
+    const lecture = lireAttendu<{ resultat: ResultatLecture }>('exemple3.json').resultat;
+    const liste = await genererListe(lecture, {
+      dateGeneration: new Date(2026, 10, 26, 14, 30),
+      telecharger: telechargerDisque,
+    });
+    expect(liste.nomFichier).toBe('Liste de comptage - Inventaire du 2026-09-14 0732.pdf');
+    expect(liste.nbPages).toBe(1);
+    expect(new TextDecoder().decode(liste.octets.subarray(0, 5))).toBe('%PDF-');
+  });
+});
