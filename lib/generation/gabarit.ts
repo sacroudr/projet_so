@@ -521,6 +521,24 @@ export const VALEUR_ECARTS = {
   graisse: 'grasse',
 } as const;
 
+/**
+ * Rangée « Total valorisation » d'une liste de comptage DBS (demande 2), mesurée sur l'export
+ * réel de SECLIN (tests/fixtures/liste_reelle_non_triee.pdf, page 2) : rangée encadrée pleine
+ * largeur (10 → 200 mm) dont le haut est celui de la rangée qui suivrait la dernière ligne,
+ * plus haute qu'une rangée (17,57 pt au lieu de 13,89), un séparateur vertical au bord gauche
+ * de la dernière colonne (PA / PMP). Libellé et valeur en Helvetica 7 normal (« en petit ») :
+ * libellé à 38,79 pt du bord de page, valeur alignée à droite comme les PA / PMP.
+ */
+export const TOTAL_LISTE = {
+  hauteur: 17.57,
+  /** Ligne de base des textes au-dessus du bas de la rangée (112,39 − 106,10). */
+  decalageTexte: 6.29,
+  xLibelle: 38.79,
+  xValeur: X_FIN_PRIX,
+  taille: TAILLES_POLICE.corps,
+  graisse: 'normale',
+} as const;
+
 // ---------------------------------------------------------------------------
 // Pied de page (RG-12)
 // ---------------------------------------------------------------------------

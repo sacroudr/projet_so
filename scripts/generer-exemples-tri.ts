@@ -7,7 +7,10 @@
  *  - tests/fixtures/liste_melangee.pdf (1 094 lignes, 28 pages) et liste_melangee_2p.pdf
  *    (60 lignes, 2 pages) : entrées des tests unitaires et e2e ;
  *  - ../sorties/demande2/ : les mêmes entrées (entree_*.pdf) et les listes triées produites,
- *    sous leur nom de téléchargement réel (préfixe « 2p_ » pour la petite liste).
+ *    sous leur nom de téléchargement réel (préfixe « 2p_ » pour la petite liste) ;
+ *  - ../sorties/demande2/liste_de_comptage_triee_SECLIN.pdf : tri du premier VRAI export non
+ *    trié (tests/fixtures/liste_reelle_non_triee.pdf : PMP, filtres vides, Total valorisation),
+ *    avec ses aperçus ../sorties/demande2/apercus/reelle-p1.png et reelle-p2.png.
  * Date de génération FIXE (28/11/2026 à 14:30, heure locale) : sorties reproductibles.
  *
  * Aperçus de contrôle (page 1 et dernière page de la sortie) :
@@ -16,6 +19,7 @@
  *     ../sorties/demande2/liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON.pdf:last:triee-derniere \
  *     ../sorties/demande2/entree_liste_melangee.pdf:1:entree-p1
  */
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,3 +69,29 @@ for (const { fixture, prefixe, liste } of jeux) {
       `${triee.nbPages} page(s), ${(triee.octets.length / 1024).toFixed(0)} Ko -> ${chemin}`,
   );
 }
+
+// Premier vrai export DBS non trié (site SECLIN), lu tel quel : la fixture n'est pas réécrite.
+const reelle = await lire(
+  new Uint8Array(readFileSync(join(dossierFixtures, 'liste_reelle_non_triee.pdf'))),
+);
+const trieeReelle = await construireListeTriee(reelle, {
+  dateGeneration: DATE_GENERATION,
+  polices,
+});
+const cheminReelle = join(dossierSorties, trieeReelle.nomFichier);
+writeFileSync(cheminReelle, trieeReelle.octets);
+console.log(
+  `liste_reelle_non_triee.pdf : ${reelle.lignes.length} lignes en entrée -> ` +
+    `${trieeReelle.nbArticles} articles, ${trieeReelle.nbPages} page(s) -> ${cheminReelle}`,
+);
+execFileSync(
+  'npx',
+  [
+    'tsx',
+    join(racine, 'scripts', 'rendre-apercus.ts'),
+    join(dossierSorties, 'apercus'),
+    `${cheminReelle}:1:reelle-p1`,
+    `${cheminReelle}:2:reelle-p2`,
+  ],
+  { stdio: 'inherit' },
+);

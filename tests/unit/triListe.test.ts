@@ -312,6 +312,8 @@ describe('orchestration de la page « Trier une liste de comptage »', () => {
       dateInventaire: 'Inventaire du 20/11/2026 à 17:14',
       site: "CAMPING CAR DE L'ODON",
       numeroListing: '1',
+      intitulePrix: 'PA',
+      totalValorisation: null,
     });
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
       `60 articles · ${sansCasier} sans casier · 2 pages`,

@@ -2,7 +2,8 @@
  * Demande 2 — page « Trier une liste de comptage » : parcours complet sur la petite liste
  * mélangée (2 pages, fabriquée à partir du modèle DBS), liste complète de 28 pages, dépôts
  * croisés (mauvais fichier sur chaque page, avec renvoi vers le bon onglet), ligne illisible,
- * aucun envoi réseau. Captures relues : ../sorties/apercus/ui-tri-*.png.
+ * aucun envoi réseau ; premier VRAI export non trié (SECLIN, colonne PMP, filtres vides, Total
+ * valorisation). Captures relues : ../sorties/apercus/ui-tri-*.png.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
 import type { EnTeteListe, LigneListe } from '../../lib/domain/types';
+import { chargerPdf } from '../../lib/extraction/chargerPdf';
+import { chargeurNode } from '../../lib/extraction/pdfjsNode';
 import { JEU_MODELE_DBS } from '../../lib/generation/gabarit';
 import { genererListeDbs } from '../../lib/generation/genererListeTriee';
 import { MESSAGES, RENVOIS } from '../../lib/messages';
@@ -93,6 +96,70 @@ test.describe('trier une liste de comptage', () => {
     await expect(page.getByTestId('recapitulatif')).toHaveCount(0);
   });
 
+  test('vrai export DBS non trié (SECLIN) : PMP, Listing n° 0, Total valorisation, 75 articles triés', async ({
+    page,
+  }, info) => {
+    await deposerParGlisser(page, 'liste_reelle_non_triee.pdf');
+    await expect(page.getByRole('heading', { name: 'Liste triée prête' })).toBeFocused();
+    await expect(page.getByTestId('recapitulatif')).toHaveText(
+      '75 articles · 1 sans casier · 2 pages',
+    );
+    await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:38');
+    await expect(page.getByTestId('site')).toHaveText('SECLIN');
+    await expect(page.getByTestId('listing')).toHaveText('0');
+    await expect(page.getByTestId('total-valorisation')).toHaveText('15259.64');
+
+    const tableau = apercu(page);
+    await expect(tableau.getByRole('columnheader')).toHaveText([
+      'N°',
+      'Fournis.',
+      'Constr.',
+      'Référence',
+      'Désignation',
+      'Casier',
+      'Comptag',
+      'PMP',
+    ]);
+    const lignes = tableau.locator('tbody tr:not([aria-hidden])');
+    await expect(lignes).toHaveCount(75);
+    const casier = (i: number) => lignes.nth(i).locator('td').nth(5);
+    await expect(lignes.nth(0).locator('td').nth(3)).toHaveText('730173');
+    await expect(casier(0)).toHaveText('');
+    await expect(casier(1)).toHaveText('A01A01');
+    await expect(casier(2)).toHaveText('A02A01');
+    await expect(casier(42)).toHaveText('X');
+    await expect(casier(74)).toHaveText('Z17/A05A00');
+    await expect(lignes.filter({ hasText: 'EF4100' }).locator('td').nth(7)).toHaveText('1 063,30');
+    await expect(lignes.filter({ hasText: 'FE-FORD083 ECS' }).locator('td').nth(5)).toHaveText(
+      'V201A01',
+    );
+    const pied = tableau.getByTestId('apercu-total-valorisation');
+    await expect(pied).toContainText('Total valorisation');
+    await expect(pied).toContainText('15259.64');
+    await capturer(page, 'tri-reelle', largeur(info));
+
+    const attente = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Télécharger la liste triée' }).click();
+    const telechargement = await attente;
+    expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_triee_SECLIN.pdf');
+    const octets = new Uint8Array(readFileSync(await telechargement.path()));
+    const pages = await chargerPdf(octets, { chargeur: chargeurNode });
+    expect(pages).toHaveLength(2);
+    for (const pageSortie of pages) {
+      const textes = pageSortie.elements.map((e) => e.texte);
+      expect(textes).toContain('PMP');
+      expect(textes).not.toContain('PA');
+      expect(textes).not.toContain('Qté théo.');
+      expect(textes).toContain('Listing n° 0');
+      expect(textes).toContain('Tri par casier et référence');
+      expect(textes).toContain('JACQUELINE SAS - 11 - SECLIN - ALEXANDRE JULIENNE');
+    }
+    expect(pages[0]?.elements.map((e) => e.texte)).not.toContain('Total valorisation');
+    expect(pages[1]?.elements.map((e) => e.texte)).toEqual(
+      expect.arrayContaining(['Total valorisation', '15259.64']),
+    );
+  });
+
   test('liste complète mélangée (28 pages) : 1 094 articles triés en moins de 10 s', async ({
     page,
   }) => {
@@ -149,6 +216,8 @@ test.describe('trier une liste de comptage', () => {
       filtres: ['Tri par référence', 'Tous les constructeurs'],
       piedGauche: 'SOCIETE TEST - 13 - SITE TEST - UTILISATEUR',
       piedDroit: '',
+      intitulePrix: 'PA',
+      totalValorisation: null,
     };
     const ligne = (reference: string, designation: string, casier: string): LigneListe => ({
       page: 1,

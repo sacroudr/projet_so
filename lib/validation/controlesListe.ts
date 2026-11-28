@@ -69,10 +69,9 @@ export function controlerListe(resultat: ResultatLectureListe): Anomalie[] {
       bloquanteEtat(0, '', phraseComptage(lignes.length, diagnostic.nbRangeesTableau)),
     );
   }
-  // Le bloc des filtres est repris (D2-06) : il doit être lu, et tenir dans le cadre du gabarit.
-  if (entete.filtres.length === 0) {
-    anomalies.push(bloquanteEtat(premierePage, '', 'Bloc des filtres introuvable'));
-  } else if (entete.filtres.length > FILTRES.lignes.length) {
+  // Le bloc des filtres est repris (D2-06) et doit tenir dans le cadre du gabarit. Il peut être
+  // VIDE (cadre sans texte, export réel de SECLIN) : la sortie n'imprime alors que la 1re ligne.
+  if (entete.filtres.length > FILTRES.lignes.length) {
     anomalies.push(
       bloquanteEtat(
         premierePage,

@@ -110,6 +110,24 @@ export interface EnTeteListe {
   piedGauche: string;
   /** Pied de page droit, repris tel quel ; chaîne vide si absent (cas du modèle DBS). */
   piedDroit: string;
+  /**
+   * Intitulé de la dernière colonne tel qu'imprimé dans l'entrée : « PA » (modèle DBS) ou
+   * « PMP » (export réel de SECLIN). Repris tel quel dans la sortie et dans l'aperçu.
+   */
+  intitulePrix: string;
+  /**
+   * Rangée « Total valorisation » imprimée sous le tableau de la dernière page de l'entrée ;
+   * null si absente. Ce n'est pas un article : elle est reproduite telle quelle en bas de la
+   * dernière page de la liste triée.
+   */
+  totalValorisation: RangeeTotalListe | null;
+}
+
+/** Rangée de total d'une liste de comptage (« Total valorisation », « 15259.64 »), textes tels qu'imprimés. */
+export interface RangeeTotalListe {
+  libelle: string;
+  /** Valeur telle qu'imprimée, jamais reformatée (DBS l'imprime au point décimal : « 15259.64 »). */
+  valeur: string;
 }
 
 /**
@@ -130,7 +148,7 @@ export interface LigneListe {
   qteTheo: string;
   /** Comptag tel qu'affiché (vide en général). */
   comptage: string;
-  /** PA tel qu'affiché (« 1 374,80 »). */
+  /** PA (ou PMP, selon l'intitulé de l'entrée) tel qu'affiché (« 1 374,80 »). */
   pa: string;
   /** Texte brut de la ligne, pour les messages d'anomalie. */
   texteBrut: string;

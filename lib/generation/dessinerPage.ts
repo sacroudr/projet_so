@@ -1,5 +1,11 @@
 import { rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import type { EnTeteInventaire, EnTeteListe, LigneComptage, LigneListe } from '../domain/types';
+import type {
+  EnTeteInventaire,
+  EnTeteListe,
+  LigneComptage,
+  LigneListe,
+  RangeeTotalListe,
+} from '../domain/types';
 import { formaterCentimes } from '../extraction/nombres';
 import {
   CADRE_COMPTAGE_SIGNATURE,
@@ -10,6 +16,7 @@ import {
   JEU_TRI,
   PIED,
   TABLEAU,
+  TOTAL_LISTE,
   VALEUR_ECARTS,
   couperALaLargeur,
   yBasLigne,
@@ -91,6 +98,8 @@ export interface ModelePage<L> {
   texteCellule: (ligne: L, cle: CleColonne) => string;
   /** Rangée « Valeur des écarts » (demande 1, dernière page) ; null ou absent : aucune. */
   valeurEcartsCentimes?: number | null;
+  /** Rangée « Total valorisation » (demande 2, dernière page) ; null ou absent : aucune. */
+  totalListe?: RangeeTotalListe | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -370,6 +379,32 @@ function dessinerValeurEcarts(
   );
 }
 
+/**
+ * Rangée « Total valorisation » de la demande 2, juste sous la dernière ligne (index `index`),
+ * reproduite comme dans la liste DBS d'entrée (voir TOTAL_LISTE) : cadre pleine largeur,
+ * séparateur au bord gauche de la dernière colonne, libellé et valeur repris tels quels.
+ */
+function dessinerTotalListe(
+  page: PDFPage,
+  jeu: JeuColonnes,
+  index: number,
+  total: RangeeTotalListe,
+  polices: PolicesDessin,
+): void {
+  const yHaut = yBasLigne(index) + TABLEAU.lignes.hauteurCellule;
+  const yBas = yHaut - TOTAL_LISTE.hauteur;
+  cadreRangee(page, TABLEAU.xGauche, TABLEAU.xDroite, yBas, TOTAL_LISTE.hauteur);
+  const bordPrix = jeu.bornes.at(-2) ?? TABLEAU.xDroite;
+  traitVertical(page, { x: bordPrix - TABLEAU.retraitTrait, y1: yBas, y2: yHaut });
+  const style = {
+    y: yBas + TOTAL_LISTE.decalageTexte,
+    taille: TOTAL_LISTE.taille,
+    graisse: TOTAL_LISTE.graisse,
+  };
+  ecrire(page, total.libelle, { ...style, x: TOTAL_LISTE.xLibelle, alignement: 'gauche' }, polices);
+  ecrire(page, total.valeur, { ...style, x: TOTAL_LISTE.xValeur, alignement: 'droite' }, polices);
+}
+
 function dessinerPied<L>(page: PDFPage, modele: ModelePage<L>, polices: PolicesDessin): void {
   traitHorizontal(page, PIED.trait);
   ecrire(page, modele.piedGauche, PIED.gauche, polices);
@@ -386,8 +421,10 @@ export function dessinerPageDbs<L>(
   polices: PolicesDessin,
 ): void {
   const valeurEcarts = modele.valeurEcartsCentimes ?? null;
-  // La rangée « Valeur des écarts » occupe une rangée du tableau.
-  const nbRangees = modele.lignes.length + (valeurEcarts === null ? 0 : 1);
+  const totalListe = modele.totalListe ?? null;
+  // Les rangées « Valeur des écarts » et « Total valorisation » occupent une rangée du tableau.
+  const nbRangees =
+    modele.lignes.length + (valeurEcarts === null ? 0 : 1) + (totalListe === null ? 0 : 1);
   if (nbRangees > TABLEAU.lignes.nombre) {
     throw new RangeError(`${nbRangees} rangées pour une page de ${TABLEAU.lignes.nombre} au plus`);
   }
@@ -401,6 +438,9 @@ export function dessinerPageDbs<L>(
   modele.lignes.forEach((ligne, index) => dessinerLigne(page, modele, ligne, index, polices));
   if (valeurEcarts !== null) {
     dessinerValeurEcarts(page, modele.lignes.length, valeurEcarts, polices);
+  }
+  if (totalListe !== null) {
+    dessinerTotalListe(page, modele.jeu, modele.lignes.length, totalListe, polices);
   }
   dessinerPied(page, modele, polices);
 }
@@ -438,11 +478,26 @@ export interface ContextePageListe {
   /** Filtres imprimés (la liste triée remplace la 1re ligne, voir filtresListeTriee). */
   filtres: readonly string[];
   lignes: readonly LigneListe[];
+  /** Rangée « Total valorisation » à imprimer sous les lignes (dernière page seulement). */
+  totalValorisation?: RangeeTotalListe | null;
 }
 
 /** « Listing n° 1 », ou « Listing n° » si la liste d'entrée n'avait pas de numéro. */
 export function texteListing(numero: string): string {
   return numero === '' ? ENTETE.listing.texte : `${ENTETE.listing.texte} ${numero}`;
+}
+
+/**
+ * Jeu de colonnes dont la dernière colonne (PA) porte l'intitulé lu dans l'entrée (« PA » ou
+ * « PMP ») ; inchangé si l'intitulé est vide ou déjà celui du jeu.
+ */
+export function avecIntitulePrix(jeu: JeuColonnes, intitulePrix: string): JeuColonnes {
+  const colonnes = jeu.colonnes.map((colonne) =>
+    colonne.cle === 'pa' && intitulePrix !== '' && colonne.intitule !== intitulePrix
+      ? { ...colonne, intitule: intitulePrix }
+      : colonne,
+  );
+  return colonnes.every((c, i) => c === jeu.colonnes[i]) ? jeu : { ...jeu, colonnes };
 }
 
 /**
@@ -465,9 +520,10 @@ export function dessinerPageListe(
       filtres: contexte.filtres,
       piedGauche: contexte.entete.piedGauche,
       piedDroit: contexte.entete.piedDroit,
-      jeu,
+      jeu: avecIntitulePrix(jeu, contexte.entete.intitulePrix),
       lignes: contexte.lignes,
       texteCellule: texteCelluleListe,
+      totalListe: contexte.totalValorisation ?? null,
     },
     polices,
   );

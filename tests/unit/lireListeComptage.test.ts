@@ -92,6 +92,8 @@ describe('lireListeComptage — modele.pdf (liste DBS réelle, 28 pages)', () =>
       ],
       piedGauche: "JACQUELINE SAS - 13 - CAMPING CAR DE L'ODON - SACROUD SONYA",
       piedDroit: '',
+      intitulePrix: 'PA',
+      totalValorisation: null,
     });
   });
 
@@ -275,10 +277,8 @@ describe('lireListeComptage — filets de sécurité (jamais de liste incomplèt
     ]);
   });
 
-  it('bloc des filtres absent ou trop long → bloquant', () => {
-    expect(controlerListe({ ...modele, entete: { ...modele.entete, filtres: [] } })).toContainEqual(
-      expect.objectContaining({ bloquante: true, raison: 'Bloc des filtres introuvable' }),
-    );
+  it('bloc des filtres vide → accepté (export réel de SECLIN) ; trop long → bloquant', () => {
+    expect(controlerListe({ ...modele, entete: { ...modele.entete, filtres: [] } })).toEqual([]);
     const huit = [...modele.entete.filtres, 'Tous les emplacements'];
     expect(
       controlerListe({ ...modele, entete: { ...modele.entete, filtres: huit } }),

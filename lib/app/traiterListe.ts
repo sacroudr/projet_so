@@ -1,6 +1,6 @@
 import { extraireSite } from '../domain/site';
 import { trierLignes } from '../domain/tri';
-import type { LigneListe, ResultatLectureListe } from '../domain/types';
+import type { LigneListe, RangeeTotalListe, ResultatLectureListe } from '../domain/types';
 import type { PageTexte } from '../extraction/elementsTexte';
 import { lireListeComptage } from '../extraction/lireListeComptage';
 import type { ListeComptage } from '../generation/documentDbs';
@@ -33,6 +33,10 @@ export interface RecapitulatifTri {
   site: string;
   /** Numéro « Listing n° » repris de l'entrée ; chaîne vide s'il est absent. */
   numeroListing: string;
+  /** Intitulé de la dernière colonne, tel que lu dans l'entrée (« PA » ou « PMP »). */
+  intitulePrix: string;
+  /** Rangée « Total valorisation » de l'entrée, reprise telle quelle ; null si absente. */
+  totalValorisation: RangeeTotalListe | null;
 }
 
 export type ResultatTraitementTri = ResultatTraitementDe<{
@@ -76,10 +80,12 @@ export function analyserListe(lecture: ResultatLectureListe): ResultatTraitement
     recapitulatif: {
       nbArticles: lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      nbPages: nbPagesSortie(lignes.length),
+      nbPages: nbPagesSortie(lignes.length, lecture.entete.totalValorisation !== null),
       dateInventaire: lecture.entete.dateInventaire,
       site: extraireSite(lecture.entete.piedGauche),
       numeroListing: lecture.entete.numeroListing,
+      intitulePrix: lecture.entete.intitulePrix,
+      totalValorisation: lecture.entete.totalValorisation,
     },
   };
 }

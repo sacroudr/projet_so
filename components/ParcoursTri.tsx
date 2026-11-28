@@ -6,7 +6,7 @@ import {
   type ResultatTraitementTri,
 } from '@/lib/app/traiterListe';
 import { titreListeTriee } from '@/lib/domain/site';
-import type { LigneListe } from '@/lib/domain/types';
+import type { LigneListe, RangeeTotalListe } from '@/lib/domain/types';
 import { Apercu, type ColonneApercu } from './Apercu';
 import { Parcours, type ConfigParcours, type Detail } from './Parcours';
 
@@ -15,16 +15,44 @@ type DonneesTri = Omit<
   'statut' | 'avertissements'
 >;
 
-/** Colonnes de la liste triée (D2-04) : sans Qté théo. ; Comptag et PA tels que lus. */
-const COLONNES: readonly ColonneApercu<LigneListe>[] = [
-  { intitule: 'Fournis.', valeur: (l) => l.fournisseur },
-  { intitule: 'Constr.', valeur: (l) => l.constructeur },
-  { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
-  { intitule: 'Désignation', valeur: (l) => l.designation },
-  { intitule: 'Casier', valeur: (l) => l.casier },
-  { intitule: 'Comptag', valeur: (l) => l.comptage, numerique: true },
-  { intitule: 'PA', valeur: (l) => l.pa, numerique: true },
-];
+/**
+ * Colonnes de la liste triée (D2-04) : sans Qté théo. ; Comptag et PA tels que lus. La
+ * dernière colonne garde l'intitulé de l'entrée (« PA » ou « PMP »).
+ */
+function colonnes(intitulePrix: string): readonly ColonneApercu<LigneListe>[] {
+  return [
+    { intitule: 'Fournis.', valeur: (l) => l.fournisseur },
+    { intitule: 'Constr.', valeur: (l) => l.constructeur },
+    { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
+    { intitule: 'Désignation', valeur: (l) => l.designation },
+    { intitule: 'Casier', valeur: (l) => l.casier },
+    { intitule: 'Comptag', valeur: (l) => l.comptage, numerique: true },
+    { intitule: intitulePrix, valeur: (l) => l.pa, numerique: true },
+  ];
+}
+
+/** « Total valorisation » en pied de tableau, comme sous la dernière ligne de la liste imprimée. */
+function piedTotal(total: RangeeTotalListe | null) {
+  if (total === null) return undefined;
+  return function Pied(nbColonnes: number) {
+    return (
+      <tfoot data-testid="apercu-total-valorisation">
+        <tr className="text-slate-900">
+          <th
+            scope="row"
+            colSpan={nbColonnes - 1}
+            className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-left font-normal"
+          >
+            {total.libelle}
+          </th>
+          <td className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-right tabular-nums">
+            {total.valeur}
+          </td>
+        </tr>
+      </tfoot>
+    );
+  };
+}
 
 const CONFIG: ConfigParcours<DonneesTri> = {
   traiter: traiterListeComptage,
@@ -46,6 +74,14 @@ const CONFIG: ConfigParcours<DonneesTri> = {
     if (recapitulatif.numeroListing !== '') {
       details.push({ terme: 'Listing n°', valeur: recapitulatif.numeroListing, testId: 'listing' });
     }
+    if (recapitulatif.totalValorisation !== null) {
+      details.push({
+        terme: recapitulatif.totalValorisation.libelle,
+        valeur: recapitulatif.totalValorisation.valeur,
+        testId: 'total-valorisation',
+        numerique: true,
+      });
+    }
     return details;
   },
   actions: ({ lecture }) => ({
@@ -53,12 +89,13 @@ const CONFIG: ConfigParcours<DonneesTri> = {
     titreDocument: titreListeTriee(lecture.entete),
     libelleTelecharger: 'Télécharger la liste triée',
   }),
-  apercu: ({ lignes }) => (
+  apercu: ({ lignes, recapitulatif }) => (
     <Apercu
       lignes={lignes}
-      colonnes={COLONNES}
+      colonnes={colonnes(recapitulatif.intitulePrix)}
       libelle="Aperçu de la liste triée"
       legende="Articles de la liste de comptage, triés comme sur la liste imprimée : sans casier en tête, puis par casier et référence."
+      pied={piedTotal(recapitulatif.totalValorisation)}
     />
   ),
 };

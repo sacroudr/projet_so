@@ -1,6 +1,12 @@
 import { ErreurLecture } from '../erreurs';
 import { MESSAGES } from '../messages';
-import type { Anomalie, EnTeteListe, LigneListe, ResultatLectureListe } from '../domain/types';
+import type {
+  Anomalie,
+  EnTeteListe,
+  LigneListe,
+  RangeeTotalListe,
+  ResultatLectureListe,
+} from '../domain/types';
 import { verifierTextePresent } from './chargerPdf';
 import {
   colonnesManquantes,
@@ -12,7 +18,7 @@ import {
   type NomColonne,
   type ProfilTableau,
 } from './colonnes';
-import type { PageTexte, TraitVertical } from './elementsTexte';
+import type { ElementTexte, PageTexte, TraitVertical } from './elementsTexte';
 import {
   regrouperLignes,
   regrouperParBande,
@@ -31,6 +37,7 @@ import {
   ZONE_PIED,
   type PiedDePage,
 } from './pages';
+import { normaliserLibelle } from './texte';
 
 /*
  * Lecture d'une « LISTE DE COMPTAGE » DBS (demande 2, D2-01).
@@ -39,6 +46,10 @@ import {
  * colonne Date : une ligne article est une rangée du tableau dont la Référence n'est pas vide
  * et dont le PA est un montant lisible ; la complétude est contrôlée en comptant, à part, les
  * rangées tracées du tableau (voir validation/controlesListe.ts).
+ *
+ * Variantes d'export DBS rencontrées (export réel de SECLIN, 28/11/2026) : dernière colonne
+ * intitulée « PMP » au lieu de « PA » (intitulé conservé), bloc des filtres vide, rangée
+ * « Total valorisation » sous le tableau de la dernière page (lue à part, jamais comme article).
  */
 
 /** Montant au format DBS (`1 374,80`, `-7,25`) : repère des lignes articles en mode dégradé. */
@@ -67,6 +78,15 @@ const INTITULES_LISTE: Readonly<Record<NomColonne, string>> = {
   constructeur: 'Constr.',
 };
 
+/** Intitulé de la dernière colonne du modèle DBS ; repli si l'intitulé lu est introuvable. */
+export const INTITULE_PRIX_DEFAUT = 'PA';
+/** La dernière colonne s'intitule « PA » (modèle DBS) ou « PMP » (export de SECLIN). */
+const INTITULE_PRIX_ATTENDU = 'PA ou PMP';
+/** Début (normalisé) du libellé de la rangée de total sous le tableau de la dernière page. */
+const LIBELLE_TOTAL = 'total valorisation';
+/** Valeur d'une rangée de total : un nombre, virgule ou point décimal (« 15259.64 », « 1 374,80 »). */
+const MOTIF_VALEUR_TOTAL = /^-?\d[\d ]*(?:[.,]\d+)?$/;
+
 /** Tableau d'une liste de comptage DBS : Fournis. · Constr. · Référence · Désignation · Casier · Qté théo. · Comptag · PA. */
 export const PROFIL_LISTE: ProfilTableau = {
   libelles: {
@@ -81,6 +101,8 @@ export const PROFIL_LISTE: ProfilTableau = {
     comptag: 'comptage',
     comptage: 'comptage',
     pa: 'pa',
+    // Export réel de SECLIN : même colonne, intitulée « PMP » (intitulé conservé en sortie).
+    pmp: 'pa',
   },
   numeriques: new Set<NomColonne>(['qteTheo', 'comptage', 'pa']),
   reperesEntete: ['fournisseur', 'reference', 'casier'],
@@ -229,15 +251,20 @@ function problemesDecoupage(brute: LigneBrute, mode: ModeBornes): string[] {
 }
 
 /**
- * Ligne article = Référence non vide + PA lisible ; Qté théo. doit être un nombre et Comptag
- * vide ou un nombre. Les textes sont repris tels quels.
+ * Ligne article = Référence non vide + PA (ou PMP) lisible ; Qté théo. doit être un nombre et
+ * Comptag vide ou un nombre. Les textes sont repris tels quels.
  */
-function interpreterLigne(brute: LigneBrute, page: number, mode: ModeBornes): Interpretation {
+function interpreterLigne(
+  brute: LigneBrute,
+  page: number,
+  mode: ModeBornes,
+  intitulePrix: string,
+): Interpretation {
   const cellule = (nom: NomColonne): string => brute.cellules[nom] ?? '';
   const problemes: string[] = [];
   if (cellule('reference').trim() === '') problemes.push(`${INTITULES_LISTE.reference} absente`);
   if (essayerCentiemes(cellule('pa')) === null) {
-    problemes.push(`${INTITULES_LISTE.pa} illisible (« ${cellule('pa').trim()} »)`);
+    problemes.push(`${intitulePrix} illisible (« ${cellule('pa').trim()} »)`);
   }
   if (essayerCentiemes(cellule('qteTheo')) === null) {
     problemes.push(`${INTITULES_LISTE.qteTheo} illisible (« ${cellule('qteTheo').trim()} »)`);
@@ -271,12 +298,69 @@ function interpreterLigne(brute: LigneBrute, page: number, mode: ModeBornes): In
   };
 }
 
+/**
+ * Intitulé de la dernière colonne tel qu'imprimé (« PA » ou « PMP ») : texte de la ligne
+ * d'intitulés reconnu comme colonne `pa` par le profil.
+ */
+function lireIntitulePrix(page: PageTexte, entete: EnteteTableau): string {
+  const intitule = page.elements.find(
+    (e) =>
+      Math.abs(e.y - entete.y) <= TOLERANCE_BANDE &&
+      PROFIL_LISTE.libelles[normaliserLibelle(e.texte)] === 'pa',
+  );
+  return intitule?.texte.trim() ?? INTITULE_PRIX_DEFAUT;
+}
+
+/** Rangée de total trouvée sur une page, avec sa position (contrôles de place). */
+interface TotalPage {
+  rangee: RangeeTotalListe;
+  bande: Bande;
+}
+
+type LectureTotal = { total: TotalPage } | { anomalie: Anomalie } | null;
+
+/**
+ * Rangée « Total valorisation » sous le tableau : bande dont les textes situés à gauche de la
+ * dernière colonne forment ce libellé. Le reste de la bande doit être une valeur numérique
+ * alignée sous la dernière colonne (PA / PMP) ; sinon la rangée bloque, comme une ligne
+ * illisible. Libellé et valeur sont repris tels qu'imprimés.
+ */
+function lireTotal(page: PageTexte, bandes: readonly Bande[], colonnePrix: Colonne): LectureTotal {
+  const avantPrix = (e: ElementTexte): boolean => e.x + e.largeur <= colonnePrix.xDebut;
+  const joindre = (elements: readonly ElementTexte[]): string =>
+    elements.map((e) => e.texte.trim()).join(' ');
+  const bande = bandes.find((b) =>
+    normaliserLibelle(joindre(b.elements.filter(avantPrix))).startsWith(LIBELLE_TOTAL),
+  );
+  if (bande === undefined) return null;
+  const libelle = joindre(bande.elements.filter(avantPrix));
+  const valeurs = bande.elements.filter((e) => !avantPrix(e));
+  const valeur = joindre(valeurs);
+  const sousPrix = valeurs.every(
+    (e) => e.x >= colonnePrix.xDebut && e.x + e.largeur <= colonnePrix.xFin + TOLERANCE_BANDE,
+  );
+  const libelleSeul = normaliserLibelle(libelle) === LIBELLE_TOTAL;
+  if (!libelleSeul || !MOTIF_VALEUR_TOTAL.test(valeur) || !sousPrix) {
+    return {
+      anomalie: anomalie(page.numero, joindre(bande.elements), 'Rangée de total illisible'),
+    };
+  }
+  return { total: { rangee: { libelle, valeur }, bande } };
+}
+
 interface LecturePage {
   lignes: LigneListe[];
   anomalies: Anomalie[];
   nbRangees: number;
   enTete: EnTetePage | null;
   pied: PiedDePage | null;
+  intitulePrix: string | null;
+  total: TotalPage | null;
+}
+
+/** Message « Colonnes introuvables » : la dernière colonne peut s'intituler PA ou PMP. */
+function intituleManquant(nom: NomColonne): string {
+  return nom === 'pa' ? INTITULE_PRIX_ATTENDU : INTITULES_LISTE[nom];
 }
 
 function lirePage(page: PageTexte): LecturePage {
@@ -286,6 +370,8 @@ function lirePage(page: PageTexte): LecturePage {
     nbRangees: 0,
     enTete: null,
     pied: null,
+    intitulePrix: null,
+    total: null,
   };
   const entete = repererEntete(page, PROFIL_LISTE);
   if (entete === null) {
@@ -297,35 +383,89 @@ function lirePage(page: PageTexte): LecturePage {
     resultat.anomalies.push(
       anomalieEtat(
         page.numero,
-        `Colonnes introuvables : ${manquantes.map((nom) => INTITULES_LISTE[nom]).join(', ')}`,
+        `Colonnes introuvables : ${manquantes.map(intituleManquant).join(', ')}`,
       ),
     );
     return resultat;
   }
   resultat.enTete = lireEnTetePage(page, entete);
+  resultat.intitulePrix = lireIntitulePrix(page, entete);
 
+  // Toutes les rangées tracées, rangée de total comprise : le pied est cherché sous elles.
   const rangees = rangeesTracees(page.traits, entete, entete.colonnes);
   const sousEntete = page.elements.filter((e) => e.y > entete.y + TOLERANCE_BANDE);
-  const bandePied = trouverPied(page, regrouperParBande(sousEntete), rangees);
+  const bandes = regrouperParBande(sousEntete);
+  const bandePied = trouverPied(page, bandes, rangees);
   if (bandePied !== null) resultat.pied = lirePiedDeBande(page, bandePied);
   const limiteBasse = bandePied === null ? Infinity : bandePied.y - TOLERANCE_BANDE;
-  const corps = sousEntete.filter((e) => e.y < limiteBasse);
+
+  const colonnePrix = entete.colonnes.find((c) => c.nom === 'pa') as Colonne;
+  const total = lireTotal(
+    page,
+    bandes.filter((b) => b.y < limiteBasse),
+    colonnePrix,
+  );
+  if (total !== null && 'anomalie' in total) resultat.anomalies.push(total.anomalie);
+  const bandeTotal = total !== null && 'total' in total ? total.total.bande : null;
+  if (total !== null && 'total' in total) resultat.total = total.total;
+
+  // La rangée de total n'est pas un article : ni lue comme ligne, ni comptée comme rangée.
+  const corps = sousEntete.filter(
+    (e) => e.y < limiteBasse && (bandeTotal === null || !bandeTotal.elements.includes(e)),
+  );
+  const rangeesArticles =
+    bandeTotal === null
+      ? rangees
+      : rangees.filter((r) => !(bandeTotal.y > r.yHaut && bandeTotal.y < r.yBas));
 
   const brutes = regrouperLignes(corps, entete.colonnes);
   // Complétude : rangées tracées si le PDF livre ses traits, sinon bandes de texte du tableau.
-  resultat.nbRangees = rangees.length > 0 ? rangees.length : brutes.length;
+  resultat.nbRangees = rangees.length > 0 ? rangeesArticles.length : brutes.length;
+  if (bandeTotal !== null && brutes.some((b) => b.y > bandeTotal.y)) {
+    resultat.anomalies.push(
+      anomalie(
+        page.numero,
+        bandeTotal.elements.map((e) => e.texte).join(' '),
+        'Rangée de total avant la fin du tableau',
+      ),
+    );
+  }
   for (const brute of brutes) {
-    if (rangees.length > 0 && !rangees.some((r) => brute.y > r.yHaut && brute.y < r.yBas)) {
+    if (rangees.length > 0 && !rangeesArticles.some((r) => brute.y > r.yHaut && brute.y < r.yBas)) {
       resultat.anomalies.push(
         anomalie(page.numero, brute.texteBrut, 'Texte hors des rangées du tableau'),
       );
       continue;
     }
-    const interpretation = interpreterLigne(brute, page.numero, entete.mode);
+    const interpretation = interpreterLigne(brute, page.numero, entete.mode, resultat.intitulePrix);
     if ('ligne' in interpretation) resultat.lignes.push(interpretation.ligne);
     else resultat.anomalies.push(interpretation.anomalie);
   }
   return resultat;
+}
+
+/**
+ * La rangée de total n'existe qu'une fois, sous le tableau de la DERNIÈRE page : ailleurs, ce
+ * n'est pas une fin de liste DBS (pages manquantes ou mélangées) et la génération est bloquée.
+ */
+function controlerTotaux(
+  totaux: ReadonlyArray<{ page: number; total: TotalPage }>,
+  dernierePage: number,
+): Anomalie[] {
+  const texte = (t: TotalPage): string => `${t.rangee.libelle} ${t.rangee.valeur}`;
+  if (totaux.length > 1) {
+    return [
+      anomalieEtat(
+        totaux[0]?.page ?? 0,
+        `Plusieurs rangées de total (pages ${totaux.map((t) => t.page).join(', ')})`,
+      ),
+    ];
+  }
+  return totaux
+    .filter((t) => t.page !== dernierePage)
+    .map((t) =>
+      anomalie(t.page, texte(t.total), 'Rangée de total ailleurs que sur la dernière page'),
+    );
 }
 
 /** Message d'un PDF qui n'est pas une liste de comptage (avec renvoi s'il s'agit d'un état d'écarts). */
@@ -354,6 +494,8 @@ export function lireListeComptage(pages: readonly PageTexte[]): ResultatLectureL
   let nbRangeesTableau = 0;
   let enTete: EnTetePage | null = null;
   let pied: PiedDePage | null = null;
+  const intitulesPrix = new Set<string>();
+  const totaux: Array<{ page: number; total: TotalPage }> = [];
   for (const page of pagesListe) {
     const lecture = lirePage(page);
     lignes.push(...lecture.lignes);
@@ -361,6 +503,17 @@ export function lireListeComptage(pages: readonly PageTexte[]): ResultatLectureL
     nbRangeesTableau += lecture.nbRangees;
     enTete ??= lecture.enTete;
     pied ??= lecture.pied;
+    if (lecture.intitulePrix !== null) intitulesPrix.add(lecture.intitulePrix);
+    if (lecture.total !== null) totaux.push({ page: page.numero, total: lecture.total });
+  }
+  anomalies.push(...controlerTotaux(totaux, pagesListe.at(-1)?.numero ?? 0));
+  if (intitulesPrix.size > 1) {
+    anomalies.push(
+      anomalieEtat(
+        pagesListe[0]?.numero ?? 0,
+        `Intitulé de la dernière colonne différent selon les pages (${[...intitulesPrix].join(', ')})`,
+      ),
+    );
   }
 
   const entete: EnTeteListe = {
@@ -369,6 +522,8 @@ export function lireListeComptage(pages: readonly PageTexte[]): ResultatLectureL
     filtres: enTete?.filtres ?? [],
     piedGauche: pied?.gauche ?? '',
     piedDroit: pied?.droit ?? '',
+    intitulePrix: [...intitulesPrix][0] ?? INTITULE_PRIX_DEFAUT,
+    totalValorisation: totaux.length === 1 ? (totaux[0]?.total.rangee ?? null) : null,
   };
   const numerosListe = new Set(pagesListe.map((p) => p.numero));
   return {

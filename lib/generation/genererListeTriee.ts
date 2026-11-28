@@ -38,16 +38,29 @@ export interface ParametresListeDbs {
   titre: string;
 }
 
-/** PDF au gabarit DBS d'une liste de comptage, 40 lignes par page (D2-02, D2-08). */
+/**
+ * PDF au gabarit DBS d'une liste de comptage, 40 lignes par page (D2-02, D2-08) ; intitulé de
+ * la dernière colonne (PA / PMP) et rangée « Total valorisation » repris de l'en-tête lu.
+ */
 export async function genererListeDbs(parametres: ParametresListeDbs): Promise<Uint8Array> {
   const { entete, lignes, filtres, dateGeneration, polices, jeu, titre } = parametres;
   const { document, policesDessin } = await creerDocumentDbs(titre, dateGeneration, polices);
   const dateAffichee = formaterDateGeneration(dateGeneration);
-  paginer(lignes).forEach((lignesPage, index) => {
+  const total = entete.totalValorisation;
+  // « Total valorisation » sous la dernière ligne ; page supplémentaire si la dernière est pleine.
+  const pages = paginer(lignes, { rangeeTotal: total !== null });
+  pages.forEach((lignesPage, index) => {
     const page = document.addPage([PAGE.largeur, PAGE.hauteur]);
     dessinerPageListe(
       page,
-      { numeroPage: index + 1, entete, dateGeneration: dateAffichee, filtres, lignes: lignesPage },
+      {
+        numeroPage: index + 1,
+        entete,
+        dateGeneration: dateAffichee,
+        filtres,
+        lignes: lignesPage,
+        totalValorisation: index === pages.length - 1 ? total : null,
+      },
       policesDessin,
       jeu,
     );
@@ -94,6 +107,6 @@ export async function construireListeTriee(
     octets,
     nomFichier: nomFichierListeTriee(resultat.entete),
     nbArticles: lignes.length,
-    nbPages: paginer(lignes).length,
+    nbPages: paginer(lignes, { rangeeTotal: resultat.entete.totalValorisation !== null }).length,
   };
 }
