@@ -351,7 +351,10 @@ test.describe('robustesse du parcours', () => {
   test('Imprimer avec fenêtres bloquées → message « fenetreBloquee », Télécharger reste possible', async ({
     page,
   }) => {
+    // Onglet d'impression : Firefox / Safari seulement (Chromium imprime dans un cadre caché,
+    // lib/app/impression.ts) ; on retire donc userAgentData pour simuler ces navigateurs.
     await page.evaluate(() => {
+      delete (Navigator.prototype as { userAgentData?: unknown }).userAgentData;
       window.open = () => null;
     });
     await deposerFixture(page, 'exemple3.pdf');

@@ -18,6 +18,8 @@ export const MESSAGES = {
   lignesIllisibles:
     'Certaines lignes n’ont pas pu être lues : la liste de comptage n’est pas générée.',
   generationImpossible: 'La liste de comptage n’a pas pu être préparée. Réessayer.',
+  impressionImpossible:
+    'La liste de comptage n’a pas pu être ouverte pour l’impression. La télécharger puis l’imprimer.',
   fenetreBloquee:
     'Le navigateur a bloqué l’ouverture d’un nouvel onglet. L’autoriser, ou télécharger la liste puis l’imprimer.',
   // Demande 2 : tri d'une « Liste de comptage »

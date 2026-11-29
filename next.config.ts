@@ -28,8 +28,9 @@ import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
  * - script-src 'unsafe-eval' (développement uniquement) : requis par React Refresh / HMR.
  * - connect-src ws: (développement uniquement) : WebSocket du rechargement à chaud.
  * - img-src data: blob: : aperçus éventuels générés côté client.
- * - frame-src 'self' blob: : visionneuse PDF du navigateur pour le PDF généré (URL blob:, onglet
- *   « Imprimer ») ; object-src reste 'none'.
+ * - frame-src 'self' blob: : visionneuse PDF du navigateur pour le PDF généré (URL blob:) : cadre
+ *   d'impression caché (Chromium) ou onglet « Imprimer » (Firefox, Safari), lib/app/impression.ts ;
+ *   object-src reste 'none'. Inchangé par le correctif du nom de fichier à l'impression (29/11).
  * - worker-src 'self' : le worker pdf.js est servi par le site (/pdf.worker.min.mjs) ; blob:
  *   retiré lors de l'audit L4 (inutile, pdf.js n'instancie pas de worker blob).
  * HSTS : production uniquement (Vercel le pose aussi ; explicite ici pour un domaine personnalisé).

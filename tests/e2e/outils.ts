@@ -82,3 +82,56 @@ export async function recommencer(page: Page): Promise<void> {
     .click();
   await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
 }
+
+/**
+ * Navigateur sans User-Agent Client Hints (Firefox, Safari) : `navigator.userAgentData` absent,
+ * ce qui fait imprimer dans un onglet (lib/app/impression.ts). À appeler avant `page.goto`.
+ */
+export async function simulerNavigateurNonChromium(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    delete (Navigator.prototype as { userAgentData?: unknown }).userAgentData;
+  });
+}
+
+/** Visionneuse PDF du navigateur désactivée (`navigator.pdfViewerEnabled === false`). */
+export async function desactiverVisionneusePdf(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { get: () => false });
+  });
+}
+
+/**
+ * Remplace `print()` de la fenêtre d'un cadre par un compteur (`window.__impressionsCadre`).
+ * L'application lit `contentWindow` au moment d'imprimer, une fois le PDF chargé : la fenêtre
+ * remplacée est bien celle du PDF. Le vrai print() n'est PAS appelé : sur un cadre PDF, il fait
+ * planter la page en Chromium headless piloté par Playwright (constaté avec Playwright 1.65 ; ni
+ * en mode fenêtré, ni en headless sans Playwright), et la boîte d'impression ne s'ouvre de toute
+ * façon pas en headless. Vérification fenêtrée : docs/tracabilite-tests.md.
+ */
+export async function espionnerImpressionCadre(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const espion = window as Window & { __impressionsCadre?: number };
+    espion.__impressionsCadre = 0;
+    const descripteur = Object.getOwnPropertyDescriptor(
+      HTMLIFrameElement.prototype,
+      'contentWindow',
+    );
+    const lire = descripteur?.get;
+    if (lire === undefined) return;
+    Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', {
+      configurable: true,
+      get(this: HTMLIFrameElement) {
+        const fenetre = lire.call(this) as Window | null;
+        if (fenetre !== null) {
+          fenetre.print = () => {
+            espion.__impressionsCadre = (espion.__impressionsCadre ?? 0) + 1;
+          };
+        }
+        return fenetre;
+      },
+    });
+  });
+}
+
+export const impressionsCadre = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as Window & { __impressionsCadre?: number }).__impressionsCadre ?? 0);

@@ -1,6 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import {
+  choisirModeImpression,
+  imprimerDansCadre,
+  urlOngletImpression,
+  type LibererImpression,
+} from '@/lib/app/impression';
 import type { ListeComptage } from '@/lib/generation/documentDbs';
 import { MESSAGES } from '@/lib/messages';
 import { Icone, Spinner } from './Icone';
@@ -18,8 +24,9 @@ export interface ActionsProps {
 type Action = 'telecharger' | 'imprimer';
 
 /**
- * Délai avant de révoquer une URL blob : laisse au téléchargement ou au nouvel onglet le temps
- * de lire le PDF. Les URL restantes sont révoquées quand le composant disparaît.
+ * Délai avant de révoquer une URL blob : laisse au téléchargement, au nouvel onglet ou au cadre
+ * d'impression le temps de lire le PDF. Les URL restantes sont révoquées quand le composant
+ * disparaît.
  */
 const DELAI_REVOCATION_MS = 60_000;
 const TYPE_PDF = 'application/pdf';
@@ -27,6 +34,7 @@ const TYPE_PDF = 'application/pdf';
 /**
  * Boutons Télécharger / Imprimer / Traiter un autre fichier (US-08).
  * Le PDF est généré à chaque clic, avec la date de génération de l'instant (RG-13).
+ * Imprimer garde le nom du fichier quel que soit le navigateur : voir lib/app/impression.ts.
  */
 export function Actions({
   generer,
@@ -37,10 +45,15 @@ export function Actions({
   const [enCours, setEnCours] = useState<Action | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
   const urlsActives = useRef(new Set<string>());
+  /** Cadre de la dernière impression (Chromium), retiré à l'impression suivante ou au démontage. */
+  const libererImpression = useRef<LibererImpression | null>(null);
 
   useEffect(() => {
     const urls = urlsActives.current;
+    const impression = libererImpression;
     return () => {
+      impression.current?.();
+      impression.current = null;
       urls.forEach((url) => URL.revokeObjectURL(url));
       urls.clear();
     };
@@ -57,13 +70,24 @@ export function Actions({
     return url;
   };
 
+  const telechargerSousNom = (url: string, nomFichier: string) => {
+    const lien = document.createElement('a');
+    lien.href = url;
+    lien.download = nomFichier;
+    lien.rel = 'noopener';
+    document.body.append(lien);
+    lien.click();
+    lien.remove();
+  };
+
   const executer = async (action: Action) => {
     if (enCours !== null) return;
     setErreur(null);
-    // Onglet ouvert dès le clic (geste utilisateur), sinon le navigateur le bloquerait
-    // après l'attente de la génération.
-    const onglet = action === 'imprimer' ? window.open('', '_blank') : null;
-    if (action === 'imprimer' && onglet === null) {
+    const mode = action === 'imprimer' ? choisirModeImpression(navigator) : null;
+    // Mode onglet : onglet ouvert dès le clic (geste utilisateur), sinon le navigateur le
+    // bloquerait après l'attente de la génération.
+    const onglet = mode === 'onglet' ? window.open('', '_blank') : null;
+    if (mode === 'onglet' && onglet === null) {
       setErreur(MESSAGES.fenetreBloquee);
       return;
     }
@@ -73,24 +97,34 @@ export function Actions({
       onglet.document.body.textContent = 'Préparation de la liste de comptage…';
     }
     setEnCours(action);
+    let liste: ListeComptage;
     try {
-      const liste = await generer();
-      const url = creerUrl(liste.octets);
-      if (onglet !== null) {
-        onglet.location.href = url;
-      } else {
-        const lien = document.createElement('a');
-        lien.href = url;
-        lien.download = liste.nomFichier;
-        lien.rel = 'noopener';
-        document.body.append(lien);
-        lien.click();
-        lien.remove();
-      }
+      liste = await generer();
     } catch (cause) {
       console.error(cause);
       onglet?.close();
       setErreur(MESSAGES.generationImpossible);
+      setEnCours(null);
+      return;
+    }
+    try {
+      const url = creerUrl(liste.octets);
+      if (onglet !== null) {
+        onglet.location.href = urlOngletImpression(url, liste.nomFichier);
+      } else if (mode === 'cadre') {
+        libererImpression.current?.();
+        libererImpression.current = null;
+        libererImpression.current = await imprimerDansCadre(url, titreDocument);
+      } else {
+        // Télécharger, ou Imprimer sans visionneuse PDF (mode « telechargement »).
+        telechargerSousNom(url, liste.nomFichier);
+      }
+    } catch (cause) {
+      console.error(cause);
+      onglet?.close();
+      setErreur(
+        action === 'imprimer' ? MESSAGES.impressionImpossible : MESSAGES.generationImpossible,
+      );
     } finally {
       setEnCours(null);
     }

@@ -126,25 +126,6 @@ test.describe('parcours complet', () => {
     expect(document1.getTitle()).toBe('liste_de_comptage_AMIENS_DURY');
   });
 
-  test('Imprimer ouvre le PDF dans un nouvel onglet (URL blob)', async ({ page, context }) => {
-    await deposerParBouton(page, 'exemple3.pdf');
-    await expect(page.getByTestId('recapitulatif')).toBeVisible();
-    const nouvelOnglet = context.waitForEvent('page');
-    await page.getByRole('button', { name: 'Imprimer' }).click();
-    const onglet = await nouvelOnglet;
-    await expect
-      .poll(() => onglet.url(), { timeout: 10_000 })
-      .toMatch(/^blob:http:\/\/localhost:\d+\//);
-    // Visionneuse PDF de Chromium chargée (pas bloquée par la CSP héritée par l'URL blob).
-    await expect
-      .poll(() => onglet.frames().some((cadre) => cadre.url().startsWith('chrome-extension://')))
-      .toBe(true);
-    // Nom de l'onglet : non vérifiable ici (la visionneuse PDF de Chromium headless expose un
-    // document.title vide). La métadonnée Title + DisplayDocTitle qui le fixe est vérifiée par
-    // tests/unit/generation.test.ts et par le téléchargement d'exemple1 ci-dessus.
-    await onglet.close();
-  });
-
   test('erreurs : PDF qui n’est pas un état, fichier texte, plusieurs fichiers', async ({
     page,
   }, info) => {
