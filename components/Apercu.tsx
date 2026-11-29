@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, useSyncExternalStore, type ReactNode } from 'react';
+import { REQUETE_ECRAN_ETROIT } from '@/lib/app/ecrans';
 import { TABLEAU } from '@/lib/generation/gabarit';
 
 /** Une colonne de l'aperçu : intitulé, valeur affichée, alignement. */
@@ -11,6 +12,16 @@ export interface ColonneApercu<L> {
   numerique?: boolean;
   /** Mis en avant (Référence). */
   accent?: boolean;
+  /** Colonne secondaire : masquée de l'aperçu sur écran étroit (le PDF, lui, la garde). */
+  secondaire?: boolean;
+}
+
+/** Colonnes réellement affichées, transmises au pied pour qu'il aligne ses cellules. */
+export interface DispositionPied {
+  /** Nombre de colonnes affichées (N° compris s'il est affiché). */
+  nbColonnes: number;
+  /** Nombre de colonnes affichées avant la colonne de cet intitulé. */
+  rang: (intitule: string) => number;
 }
 
 export interface ApercuProps<L> {
@@ -21,38 +32,84 @@ export interface ApercuProps<L> {
   libelle: string;
   /** Légende du tableau (lecteurs d'écran). */
   legende: string;
-  /** Pied de tableau facultatif (ex. « Valeur des écarts »), reçoit le nombre total de colonnes. */
-  pied?: (nbColonnes: number) => ReactNode;
+  /** Pied de tableau facultatif (ex. « Valeur des écarts »), aligné sur les colonnes affichées. */
+  pied?: (disposition: DispositionPied) => ReactNode;
 }
 
-const CELLULE = 'border-b border-border px-2.5 py-[7px] whitespace-pre';
+const INTITULE_NUMERO = 'N°';
+const CELLULE = 'border-b border-border px-2.5 py-[7px] whitespace-pre etroit:px-2';
 const ENTETE =
-  'entete-tableau border-b border-border-strong px-2.5 py-2.5 text-xs font-semibold tracking-[0.02em] whitespace-nowrap text-fg-muted';
+  'entete-tableau border-b border-border-strong px-2.5 py-2.5 text-xs font-semibold tracking-[0.02em] whitespace-nowrap text-fg-muted etroit:px-2';
+
+function abonnerEcranEtroit(surChangement: () => void): () => void {
+  const requete = window.matchMedia(REQUETE_ECRAN_ETROIT);
+  requete.addEventListener('change', surChangement);
+  return () => requete.removeEventListener('change', surChangement);
+}
+
+/**
+ * Écran étroit (< 1104 px) : les colonnes secondaires ne sont pas rendues du tout (plutôt que
+ * masquées en CSS), pour que les colSpan du pied restent justes. L'aperçu n'existe qu'après un
+ * dépôt de fichier : jamais rendu côté serveur, la valeur serveur n'est qu'un repli.
+ */
+function useEcranEtroit(): boolean {
+  return useSyncExternalStore(
+    abonnerEcranEtroit,
+    () => window.matchMedia(REQUETE_ECRAN_ETROIT).matches,
+    () => false,
+  );
+}
 
 /**
  * Aperçu du tableau tel qu'il sera imprimé (US-08) : mêmes colonnes et même ordre que le PDF,
- * précédées d'un N°, avec un repère à chaque changement de page.
+ * précédées d'un N°, avec un repère à chaque changement de page. Sur écran étroit, le N° et les
+ * colonnes secondaires sont omis (le PDF n'est pas concerné).
  * Les textes ne sont pas coupés ici : seule l'impression les coupe à la largeur de colonne (RG-05).
  */
-export function Apercu<L>({ lignes, colonnes, libelle, legende, pied }: ApercuProps<L>) {
+export function Apercu<L>({
+  lignes,
+  colonnes: toutesColonnes,
+  libelle,
+  legende,
+  pied,
+}: ApercuProps<L>) {
   const parPage = TABLEAU.lignes.nombre;
-  // N° + colonnes.
-  const nbColonnes = colonnes.length + 1;
+  const etroit = useEcranEtroit();
+  // Sur écran étroit : ni N° ni colonnes secondaires (Constr.), pour garder Qté/PMP visibles.
+  const afficherNumero = !etroit;
+  const colonnes = etroit ? toutesColonnes.filter((c) => c.secondaire !== true) : toutesColonnes;
+  const intitulesAffiches = [
+    ...(afficherNumero ? [INTITULE_NUMERO] : []),
+    ...colonnes.map((c) => c.intitule),
+  ];
+  const nbColonnes = intitulesAffiches.length;
+  const disposition: DispositionPied = {
+    nbColonnes,
+    rang: (intitule) => intitulesAffiches.indexOf(intitule),
+  };
   return (
     <div
-      // Occupe la hauteur restante de l'écran (flex), au moins 18rem ; en-tête collant.
-      className="verre min-h-72 flex-1 basis-0 overflow-auto"
+      className={[
+        // Page entière défilante (ecran-bas) : la carte ne défile pas (overflow clip ne crée pas
+        // de conteneur de défilement), l'en-tête colle sous la navbar.
+        'verre overflow-clip',
+        // Coque d'application (ecran-haut) : occupe la hauteur restante, au moins 18rem, et
+        // défile elle-même, en-tête collant en haut de la carte.
+        'ecran-haut:min-h-72 ecran-haut:flex-1 ecran-haut:basis-0 ecran-haut:overflow-auto',
+      ].join(' ')}
       tabIndex={0}
       role="region"
       aria-label={libelle}
     >
       <table className="w-full border-separate border-spacing-0 text-left text-sm">
         <caption className="sr-only">{legende}</caption>
-        <thead className="sticky top-0 z-10">
+        <thead className="sticky top-(--hauteur-navbar) z-10 ecran-haut:top-0">
           <tr>
-            <th scope="col" className={`${ENTETE} w-14 text-right`}>
-              N°
-            </th>
+            {afficherNumero && (
+              <th scope="col" className={`${ENTETE} w-14 text-right`}>
+                {INTITULE_NUMERO}
+              </th>
+            )}
             {colonnes.map((colonne) => (
               <th
                 key={colonne.intitule}
@@ -78,7 +135,11 @@ export function Apercu<L>({ lignes, colonnes, libelle, legende, pied }: ApercuPr
                 </tr>
               )}
               <tr className="transition-colors duration-150 hover:bg-surface-strong">
-                <td className={`${CELLULE} text-right text-fg-subtle tabular-nums`}>{index + 1}</td>
+                {afficherNumero && (
+                  <td className={`${CELLULE} text-right text-fg-subtle tabular-nums`}>
+                    {index + 1}
+                  </td>
+                )}
                 {colonnes.map((colonne) => (
                   <td
                     key={colonne.intitule}
@@ -95,7 +156,7 @@ export function Apercu<L>({ lignes, colonnes, libelle, legende, pied }: ApercuPr
             </Fragment>
           ))}
         </tbody>
-        {pied?.(nbColonnes)}
+        {pied?.(disposition)}
       </table>
     </div>
   );

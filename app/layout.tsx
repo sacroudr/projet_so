@@ -26,14 +26,18 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { colorScheme: 'dark' };
 
 /**
- * Coque commune : barre de navigation en haut, en-tête et zone centrale propres à chaque page
- * (seule la zone centrale défile), mention de confidentialité toujours visible en bas.
+ * Coque commune : barre de navigation collante en haut, en-tête et zone centrale propres à chaque
+ * page, mention de confidentialité en bas (design-system.md §7).
+ *  - Écran haut (≥ 900 px) : coque à la hauteur de l'écran, seule la zone centrale défile et la
+ *    mention reste visible.
+ *  - Écran bas : la page entière défile (la navbar reste collée en haut), pour ne pas réduire
+ *    l'aperçu à quelques lignes ; la mention suit le contenu.
  */
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="fr" className={inter.variable}>
       <body className="min-h-screen font-sans">
-        <div className="flex h-dvh flex-col">
+        <div className="flex min-h-dvh flex-col ecran-haut:h-dvh">
           <Navbar />
           {children}
           <MentionConfidentialite />

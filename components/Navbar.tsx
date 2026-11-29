@@ -23,7 +23,7 @@ function normaliserChemin(chemin: string): string {
 export function Navbar() {
   const chemin = normaliserChemin(usePathname() ?? '/');
   return (
-    <div className="relative z-20 border-b border-border bg-bg-deep/70 backdrop-blur-xl">
+    <div className="sticky top-0 z-20 border-b border-border bg-bg-deep/70 backdrop-blur-xl">
       <a
         href={`#${ID_CONTENU}`}
         // Hors écran tant qu'il n'a pas le focus clavier (1re tabulation de la page).

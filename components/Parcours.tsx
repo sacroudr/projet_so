@@ -1,15 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {
-  Fragment,
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { OUTILS } from '@/lib/app/outils';
 import {
   formaterRecapitulatif,
@@ -356,6 +348,9 @@ function EcranAnomalies({
   );
 }
 
+/** Paire terme/valeur des détails : transparente dans la grille, groupée en ligne sur écran bas. */
+const PAIRE_DETAIL = 'contents ecran-bas:flex ecran-bas:gap-2';
+
 /** Une tuile de chiffre clé (§6 « stat tiles »). */
 function Tuile({
   terme,
@@ -369,14 +364,15 @@ function Tuile({
   testId?: string | undefined;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-champ border border-border bg-surface px-4 py-3">
+    // Écran bas : tuile plus basse, jamais plus étroite que son intitulé (une seule rangée).
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-champ border border-border bg-surface px-4 py-3 ecran-bas:min-w-max ecran-bas:flex-1 ecran-bas:gap-1 ecran-bas:py-2">
       <dt className="surtitre flex items-center gap-1.5">
         <Icone nom={icone} className="h-4 w-4 text-accent" />
         {terme}
       </dt>
       <dd
         data-testid={testId}
-        className="truncate text-[22px] leading-tight font-semibold tracking-tight text-fg tabular-nums"
+        className="truncate text-[22px] leading-tight font-semibold tracking-tight text-fg tabular-nums ecran-bas:text-lg"
       >
         {valeur}
       </dd>
@@ -404,8 +400,10 @@ function Succes<T extends object>({
   const lignesDetail = details.filter((d) => d.tuile === undefined);
   return (
     <section aria-labelledby="titre-resultat" className="flex flex-1 flex-col gap-5">
-      <div className="verre flex flex-col gap-5 p-5 lg:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
+      {/* Écran bas (< 900 px de haut) : carte resserrée — détails sur une ligne à côté du titre,
+          tuiles plus basses sur une seule rangée — pour laisser voir l'aperçu (design-system §7). */}
+      <div className="verre flex flex-col gap-5 p-5 lg:px-6 ecran-bas:gap-4 ecran-bas:py-4">
+        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4 ecran-bas:items-center ecran-bas:gap-y-2">
           <div className="flex min-w-0 items-start gap-4">
             <span
               aria-hidden="true"
@@ -427,9 +425,10 @@ function Succes<T extends object>({
               </p>
             </div>
           </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-sm">
+          {/* Écran haut : liste en grille (terme | valeur). Écran bas : paires côte à côte. */}
+          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-sm ecran-bas:flex ecran-bas:flex-wrap ecran-bas:gap-x-6">
             {lignesDetail.map((detail) => (
-              <Fragment key={detail.terme}>
+              <div key={detail.terme} className={PAIRE_DETAIL}>
                 <dt className="text-fg-subtle">{detail.terme}</dt>
                 <dd
                   data-testid={detail.testId}
@@ -437,16 +436,18 @@ function Succes<T extends object>({
                 >
                   {detail.valeur}
                 </dd>
-              </Fragment>
+              </div>
             ))}
-            <dt className="text-fg-subtle">Fichier</dt>
-            <dd className="max-w-[40ch] break-all text-fg-muted">{etat.nomFichier}</dd>
+            <div className={PAIRE_DETAIL}>
+              <dt className="text-fg-subtle">Fichier</dt>
+              <dd className="max-w-[40ch] break-all text-fg-muted">{etat.nomFichier}</dd>
+            </div>
           </dl>
         </div>
 
         <dl
           aria-label="Chiffres clés"
-          className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3"
+          className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 ecran-bas:flex ecran-bas:flex-wrap"
         >
           <Tuile terme="Articles" valeur={String(recapitulatif.nbArticles)} icone="articles" />
           <Tuile terme="Sans casier" valeur={String(recapitulatif.nbSansCasier)} icone="casier" />

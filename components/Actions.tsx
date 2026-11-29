@@ -97,7 +97,7 @@ export function Actions({
   };
 
   return (
-    <div className="flex flex-col gap-3 border-t border-border pt-5">
+    <div className="flex flex-col gap-3 border-t border-border pt-5 ecran-bas:pt-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
@@ -119,7 +119,9 @@ export function Actions({
           {enCours === 'imprimer' ? <Spinner /> : <Icone nom="imprimer" />}
           {enCours === 'imprimer' ? 'Préparation…' : 'Imprimer'}
         </button>
-        <p className="max-w-[34ch] text-[13px] leading-snug text-fg-muted">
+        {/* Écran étroit : la consigne passe sous les boutons (ordre visuel seul, elle n'est pas
+            focalisable) plutôt que de renvoyer « Traiter un autre fichier » à la ligne. */}
+        <p className="max-w-[34ch] text-[13px] leading-snug text-fg-muted etroit:order-last etroit:max-w-none etroit:basis-full">
           Imprimez en A4, en <strong className="font-semibold text-fg">taille réelle</strong> (pas
           «&nbsp;Ajuster à la page&nbsp;»).
         </p>

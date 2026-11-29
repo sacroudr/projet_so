@@ -9,7 +9,7 @@ import {
 import { titreListe } from '@/lib/domain/site';
 import type { LigneComptage } from '@/lib/domain/types';
 import { formaterCentimes } from '@/lib/extraction/nombres';
-import { Apercu, type ColonneApercu } from './Apercu';
+import { Apercu, type ColonneApercu, type DispositionPied } from './Apercu';
 import { Parcours, type ConfigParcours, type Detail } from './Parcours';
 
 type DonneesEcarts = Omit<
@@ -20,15 +20,15 @@ type DonneesEcarts = Omit<
 /** Colonnes du PDF (RG-04) ; Comptag (vide, complétée au stylo) est omise. */
 const COLONNES: readonly ColonneApercu<LigneComptage>[] = [
   { intitule: 'Fournis.', valeur: (l) => l.fournisseur },
-  { intitule: 'Constr.', valeur: (l) => l.constructeur },
+  { intitule: 'Constr.', valeur: (l) => l.constructeur, secondaire: true },
   { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
   { intitule: 'Désignation', valeur: (l) => l.designation },
   { intitule: 'Casier', valeur: (l) => l.casier },
   { intitule: 'Qté compt', valeur: (l) => formaterCentimes(l.qteComptCentiemes), numerique: true },
   { intitule: 'PMP', valeur: (l) => formaterCentimes(l.pmpCentimes), numerique: true },
 ];
-/** Colonnes avant le libellé « Valeur des écarts » (N° → Désignation), pour l'aligner sur Casier. */
-const NB_COLONNES_AVANT_TOTAL = 5;
+/** Le libellé « Valeur des écarts » commence sous cette colonne (comme sur la liste imprimée). */
+const COLONNE_LIBELLE_TOTAL = 'Casier';
 
 function dateAffichee(recapitulatif: Pick<Recapitulatif, 'dateInventaire'>): string {
   return recapitulatif.dateInventaire.replace(/^Inventaire du\s*/i, '');
@@ -37,17 +37,18 @@ function dateAffichee(recapitulatif: Pick<Recapitulatif, 'dateInventaire'>): str
 /** « Valeur des écarts » en pied de tableau, comme sous la dernière ligne de la liste (RG-17). */
 function piedValeurEcarts(valeurCentimes: number | null) {
   if (valeurCentimes === null) return undefined;
-  return function Pied(nbColonnes: number) {
+  return function Pied({ nbColonnes, rang }: DispositionPied) {
+    const nbColonnesAvant = rang(COLONNE_LIBELLE_TOTAL);
     return (
       <tfoot data-testid="apercu-valeur-ecarts">
         <tr className="font-semibold text-fg">
           <td
-            colSpan={NB_COLONNES_AVANT_TOTAL}
+            colSpan={nbColonnesAvant}
             className="entete-tableau sticky bottom-0 border-t border-border-strong"
           />
           <th
             scope="row"
-            colSpan={nbColonnes - NB_COLONNES_AVANT_TOTAL - 1}
+            colSpan={nbColonnes - nbColonnesAvant - 1}
             className="entete-tableau sticky bottom-0 border-t border-border-strong px-2.5 py-2.5 text-left"
           >
             Valeur des écarts

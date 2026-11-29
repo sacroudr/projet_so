@@ -33,7 +33,21 @@
   /* Halos de fond : vert Gueudet très atténué (§5, 6–10 %). */
   --halo: rgb(0 121 121 / 0.1);
   --halo-accent: rgb(104 200 177 / 0.05);
+  /* §7 Hauteur de la barre de navigation collante (h-16 + bordure basse 1 px) : l'en-tête collant
+   * de l'aperçu se pose juste dessous quand la page entière défile. */
+  --hauteur-navbar: 4.0625rem;
 }
+
+/*
+ * §7 Comportements par taille d'écran. Les seuils sont repris côté JS (lib/app/ecrans.ts) :
+ * toute modification se fait aux deux endroits.
+ *  - ecran-haut (≥ 900 px de haut) : coque d'application, seule la zone centrale défile ;
+ *  - ecran-bas  (< 900 px de haut) : la page entière défile, récapitulatif compact ;
+ *  - etroit     (< 1104 px de large) : aperçu resserré, colonnes secondaires masquées.
+ */
+@custom-variant ecran-haut (@media (height >= 56.25rem));
+@custom-variant ecran-bas (@media (height < 56.25rem));
+@custom-variant etroit (@media (width < 69rem));
 
 /* Le @theme « inline » référence les variables ci-dessus ; la palette par défaut de Tailwind est
  * retirée pour qu'aucune couleur hors design system ne puisse être utilisée par erreur. */
@@ -73,6 +87,9 @@
 
 html {
   background-color: var(--bg-deep);
+  /* Page défilante (ecran-bas) : une ancre ou un élément focalisé n'est jamais masqué par la
+   * navbar collante (WCAG 2.4.11). */
+  scroll-padding-top: calc(var(--hauteur-navbar) + 1rem);
 }
 
 body {
@@ -123,8 +140,9 @@ body::before {
   }
 }
 
-/* Largeur de lecture §7 : contenu max-w-6xl (72rem), max-w-7xl (80rem) ≥ 1536 px ;
- * gouttières 24 → 40 px AJOUTÉES autour (à 1280 px, le tableau dispose des 1152 px pleins). */
+/* Largeur de lecture §7 : contenu max-w-6xl (72rem), max-w-7xl (80rem) ≥ 1536 px, 96rem ≥ 2560 px ;
+ * gouttières 24 → 40 px AJOUTÉES autour (à 1280 px, le tableau dispose des 1152 px pleins ;
+ * 24 px sous 1104 px de large pour laisser la place à l'aperçu). */
 @utility conteneur {
   --gouttiere: 24px;
   --largeur-contenu: var(--container-6xl);
@@ -132,11 +150,14 @@ body::before {
   width: 100%;
   max-width: calc(var(--largeur-contenu) + 2 * var(--gouttiere));
   padding-inline: var(--gouttiere);
-  @variant lg {
+  @media (width >= 69rem) {
     --gouttiere: 40px;
   }
   @variant 2xl {
     --largeur-contenu: var(--container-7xl);
+  }
+  @media (width >= 160rem) {
+    --largeur-contenu: 96rem;
   }
 }
 

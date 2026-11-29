@@ -8,7 +8,7 @@ import {
 import { titreListeTriee } from '@/lib/domain/site';
 import { formaterValeurTotal } from '@/lib/extraction/nombres';
 import type { LigneListe, RangeeTotalListe } from '@/lib/domain/types';
-import { Apercu, type ColonneApercu } from './Apercu';
+import { Apercu, type ColonneApercu, type DispositionPied } from './Apercu';
 import { Parcours, type ConfigParcours, type Detail } from './Parcours';
 
 type DonneesTri = Omit<
@@ -23,7 +23,7 @@ type DonneesTri = Omit<
 function colonnes(intitulePrix: string): readonly ColonneApercu<LigneListe>[] {
   return [
     { intitule: 'Fournis.', valeur: (l) => l.fournisseur },
-    { intitule: 'Constr.', valeur: (l) => l.constructeur },
+    { intitule: 'Constr.', valeur: (l) => l.constructeur, secondaire: true },
     { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
     { intitule: 'Désignation', valeur: (l) => l.designation },
     { intitule: 'Casier', valeur: (l) => l.casier },
@@ -35,7 +35,7 @@ function colonnes(intitulePrix: string): readonly ColonneApercu<LigneListe>[] {
 /** « Total valorisation » en pied de tableau, comme sous la dernière ligne de la liste imprimée. */
 function piedTotal(total: RangeeTotalListe | null) {
   if (total === null) return undefined;
-  return function Pied(nbColonnes: number) {
+  return function Pied({ nbColonnes }: DispositionPied) {
     return (
       <tfoot data-testid="apercu-total-valorisation">
         <tr className="font-semibold text-fg">

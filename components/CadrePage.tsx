@@ -11,14 +11,14 @@ export interface CadrePageProps {
   children: ReactNode;
 }
 
-/** En-tête de page (pastille, titre, sous-titre) et zone centrale défilante (§6). */
+/** En-tête de page (pastille, titre, sous-titre) et zone centrale (§6, §7). */
 export function CadrePage({ outil, titre, sousTitre, children }: CadrePageProps) {
   const { icone, rubrique } = OUTILS[outil];
   const numero = ORDRE_OUTILS.indexOf(outil) + 1;
   return (
     <>
       <header>
-        <div className="conteneur flex flex-col items-start gap-2.5 pt-7 pb-5">
+        <div className="conteneur flex flex-col items-start gap-2.5 pt-7 pb-5 ecran-bas:pt-5 ecran-bas:pb-4">
           <p className="surtitre inline-flex items-center gap-2 rounded-full border border-border bg-surface py-1 pr-3 pl-1.5 backdrop-blur-xl">
             <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent-glow text-accent">
               <Icone nom={icone} className="h-3.5 w-3.5" />
@@ -34,8 +34,13 @@ export function CadrePage({ outil, titre, sousTitre, children }: CadrePageProps)
         </div>
       </header>
 
-      {/* Seule la zone centrale défile : navigation, en-tête et mention de confidentialité restent visibles. */}
-      <main id={ID_CONTENU} tabIndex={-1} className="min-h-0 flex-1 overflow-y-auto">
+      {/* Écran haut : seule la zone centrale défile (navigation, en-tête et mention restent visibles).
+          Écran bas : la page entière défile (layout.tsx). */}
+      <main
+        id={ID_CONTENU}
+        tabIndex={-1}
+        className="flex-1 ecran-haut:min-h-0 ecran-haut:overflow-y-auto"
+      >
         <div className="conteneur flex min-h-full flex-col gap-6 pt-2 pb-10">{children}</div>
       </main>
     </>

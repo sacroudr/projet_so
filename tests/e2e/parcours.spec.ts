@@ -103,11 +103,16 @@ test.describe('parcours complet', () => {
     await expect(page.getByTestId('valeur-ecarts')).toHaveText('-37 087,00');
     await expect(page.getByText(/taille réelle/)).toBeVisible();
 
-    // En-tête collant : visible après défilement interne de l'aperçu.
+    // En-tête collant : visible après défilement jusqu'à la 200e ligne (défilement interne de
+    // l'aperçu sur écran haut, de la page entière sur écran bas, design-system §7).
     const apercu1 = page.getByRole('region', { name: 'Aperçu de la liste de comptage' });
-    await apercu1.evaluate((el) => el.scrollTo(0, 4000));
+    await apercu1.locator('tbody tr').nth(200).scrollIntoViewIfNeeded();
+    await expect(apercu1.locator('tbody tr').nth(200)).toBeInViewport();
     await expect(apercu1.getByRole('columnheader', { name: 'Référence' })).toBeInViewport();
-    await apercu1.evaluate((el) => el.scrollTo(0, 0));
+    await apercu1.evaluate((el) => {
+      el.scrollTo(0, 0);
+      window.scrollTo(0, 0);
+    });
     await capturer(page, 'succes-exemple1', info.project.use.viewport?.width ?? 0);
 
     const telechargement1 = page.waitForEvent('download');
