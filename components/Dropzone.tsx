@@ -1,6 +1,7 @@
 'use client';
 
 import { forwardRef, useEffect, useRef, useState, type DragEvent } from 'react';
+import { Icone } from './Icone';
 
 export interface DropzoneProps {
   /** Fichiers déposés ou choisis (le contrôle « un seul fichier » est fait par l'appelant). */
@@ -80,32 +81,46 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
         if (e.target === e.currentTarget && !desactive) refInput.current?.click();
       }}
       className={[
-        'flex min-h-72 flex-col items-center justify-center gap-5 rounded-lg border-2 border-dashed px-8 py-12 text-center transition-colors',
-        survol ? 'border-blue-700 bg-blue-50' : 'border-slate-300 bg-white hover:border-slate-400',
+        'group relative flex min-h-80 flex-col items-center justify-center gap-6 overflow-hidden rounded-depot border-2 border-dashed px-8 py-14 text-center backdrop-blur-xl transition-[border-color,background-color,box-shadow] duration-200 ease-premium',
+        // Focus clavier sur le bouton : la zone entière s'éclaire aussi (focus-within).
+        survol
+          ? 'border-accent bg-accent-glow/40 shadow-halo'
+          : 'border-border-strong bg-surface hover:border-accent/70 hover:bg-surface-strong hover:shadow-halo focus-within:border-accent/70 focus-within:shadow-halo',
         desactive ? 'opacity-60' : 'cursor-pointer',
       ].join(' ')}
     >
-      <IconeDocument />
-      <div className="pointer-events-none flex flex-col gap-1">
-        <p className="text-lg font-semibold text-slate-900">
+      <span
+        aria-hidden="true"
+        className={[
+          'pointer-events-none flex h-16 w-16 items-center justify-center rounded-carte border transition-colors duration-200 ease-premium',
+          survol
+            ? 'border-accent/50 bg-accent-glow text-accent'
+            : 'border-border-strong bg-surface-strong text-fg-muted group-hover:text-accent',
+        ].join(' ')}
+      >
+        <Icone nom="depot" className="h-8 w-8" />
+      </span>
+      <div className="pointer-events-none flex flex-col gap-2">
+        <p className="text-lg font-semibold text-fg">
           {survol ? 'Relâchez pour déposer le fichier' : invite}
         </p>
-        <p className="text-slate-600">
+        <p className="text-sm text-fg-muted">
           Un seul fichier PDF exporté de Dealer Business, 10 Mo maximum.
         </p>
       </div>
-      <div className="pointer-events-none flex items-center gap-3 text-sm text-slate-500">
-        <span className="h-px w-12 bg-slate-300" aria-hidden="true" />
+      <div className="pointer-events-none flex items-center gap-3 text-xs font-medium tracking-[0.08em] text-fg-subtle uppercase">
+        <span className="h-px w-12 bg-border-strong" aria-hidden="true" />
         ou
-        <span className="h-px w-12 bg-slate-300" aria-hidden="true" />
+        <span className="h-px w-12 bg-border-strong" aria-hidden="true" />
       </div>
       <button
         ref={refBouton}
         type="button"
         disabled={desactive}
         onClick={() => refInput.current?.click()}
-        className="bouton bouton-principal"
+        className="bouton bouton-principal px-6"
       >
+        <Icone nom="fichier" className="h-[18px] w-[18px]" />
         Choisir un fichier
       </button>
       <input
@@ -125,23 +140,3 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
     </div>
   );
 });
-
-function IconeDocument() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className="pointer-events-none h-12 w-12 text-slate-400"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.5}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5" />
-      <path d="M12 17v-6" />
-      <path d="m9 14 3-3 3 3" />
-    </svg>
-  );
-}

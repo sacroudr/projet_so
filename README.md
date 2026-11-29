@@ -16,7 +16,7 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 | Rôle | Choix |
 | --- | --- |
 | Framework | Next.js 15 (App Router), React 19, TypeScript 5.9 |
-| Style | Tailwind CSS 4 |
+| Style | Tailwind CSS 4, design system sombre Gueudet (`../docs/design-system.md`), police Inter auto-hébergée (`next/font`) |
 | Lecture PDF | pdf.js (`pdfjs-dist`), chargé côté client, worker servi par le site |
 | Génération PDF | pdf-lib 1.17 + `@pdf-lib/fontkit` (police Arimo, incluse dans `public/fonts/`) |
 | Tests | Vitest (unitaires et fichiers d'or), Playwright (bout en bout) |
@@ -77,10 +77,13 @@ Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`
 ## Structure
 
 ```
-app/                  layout (barre de navigation, lang="fr", noindex), page « / », page « /tri-liste », Tailwind
-components/           Navbar, CadrePage, Parcours (générique) + ParcoursEcarts / ParcoursTri, Dropzone, Apercu, Anomalies, Actions
+app/                  layout (barre de navigation, Inter, lang="fr", noindex), page « / », page « /tri-liste »,
+                      icon.png (favicon Gueudet), globals.css (tokens du design system + utilitaires)
+components/           Navbar, CadrePage, Parcours (générique) + ParcoursEcarts / ParcoursTri, Dropzone, Apercu,
+                      Anomalies, Actions, Icone (famille d'icônes SVG unique)
 lib/                  logique pure, testable sans navigateur
-  app/                traiterFichier.ts (parcours commun + demande 1), traiterListe.ts (demande 2), outils.ts
+  app/                traiterFichier.ts (parcours commun + demande 1), traiterListe.ts (demande 2),
+                      outils.ts (liste des outils : libellé, chemin, icône, rubrique, description)
   domain/             types.ts, mapping.ts, tri.ts
   extraction/         lecture pdf.js : chargerPdf, pages, colonnes (profils), lignes, nombres, lireEcarts, lireListeComptage
   validation/         controles.ts, controlesListe.ts : contrôles de cohérence
@@ -88,7 +91,8 @@ lib/                  logique pure, testable sans navigateur
                       genererListeComptage.ts, genererListeTriee.ts
   messages.ts         textes d'erreur affichés (français)
   erreurs.ts          classes d'erreur (ErreurLecture, FormatInvalideError)
-public/               fonts/ (Arimo, licence OFL), robots.txt, pdf.worker.min.mjs (généré)
+public/               brand/ (logo et emblème Gueudet), fonts/ (Arimo pour les PDF, licence OFL), robots.txt,
+                      pdf.worker.min.mjs (généré)
 scripts/              copier-worker.mjs, mesurer-gabarit.ts, generer-attendus.ts,
                       generer-exemples.ts, rendre-apercus.ts, mesures-modele.json
 tests/
@@ -107,6 +111,18 @@ Conventions :
 - tri des chaînes caractère par caractère (ordre DBS), jamais `localeCompare` ;
 - versions de dépendances **figées** (`.npmrc` : `save-exact=true`) et `package-lock.json` commité.
 
+## Interface et ajout d'un outil
+
+L'interface suit `../docs/design-system.md` (thème sombre, cartes « verre », vert Gueudet `#007979` et menthe `#68C8B1`). Les couleurs ne sont définies que dans `app/globals.css` (tokens exposés à Tailwind : `bg-surface`, `text-fg-muted`, `text-accent`…) ; n'écrivez jamais de hex dans un composant.
+
+Ajouter un outil :
+
+1. `lib/messages.ts` : ajouter son identifiant au type `Outil` (et, si besoin, une phrase de renvoi dans `RENVOIS`).
+2. `lib/app/outils.ts` : ajouter son entrée dans `OUTILS` (`href`, `libelle`, `icone`, `rubrique`, `description`) et sa place dans `ORDRE_OUTILS`. L'onglet de la barre de navigation et la pastille d'en-tête apparaissent automatiquement. Pour une nouvelle icône : ajouter son tracé dans `components/Icone.tsx` et son nom à `NomIconeOutil`.
+3. `app/<chemin>/page.tsx` : `<CadrePage outil="…" titre="…" sousTitre="…">` contenant un `Parcours` configuré (voir `components/ParcoursTri.tsx`), avec `export const metadata = { title: … }`.
+4. Réutiliser `Dropzone`, `Apercu`, `Actions`, `Anomalies` et les utilitaires `verre`, `bouton-*`, `encadre-*` ; ne pas recréer de style local.
+5. Ajouter un spec e2e et, si l'écran est nouveau, une scène dans `tests/e2e/captures-design.spec.ts`.
+
 ## Architecture
 
 Le flux de bout en bout (dépôt, lecture, contrôles, tri, génération, téléchargement) est décrit par un diagramme Mermaid dans `../docs/architecture.md` (§3).
@@ -116,7 +132,8 @@ Le flux de bout en bout (dépôt, lecture, contrôles, tri, génération, télé
 ```bash
 npm test                  # unitaires : mapping, tri, contrôles, extraction, génération, robustesse
 npm run build             # requis avant les tests de bout en bout
-npm run test:e2e          # parcours, sécurité, robustesse, navigation, tri de liste, à 1280×800 et 2560×1440
+npm run test:e2e          # parcours, sécurité, robustesse, navigation, tri de liste, à 1280×800 et 2560×1440 ;
+                          # captures du design system (1280×800, 1920×1080) dans ../sorties/apercus/design/
 npm run typecheck && npm run lint
 ```
 

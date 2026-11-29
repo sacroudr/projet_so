@@ -23,6 +23,7 @@ import { RENVOIS, type Outil } from '@/lib/messages';
 import { Actions } from './Actions';
 import { Anomalies } from './Anomalies';
 import { Dropzone } from './Dropzone';
+import { Icone, Spinner, type NomIcone } from './Icone';
 
 /** Données de succès d'un outil, telles que renvoyées par son traitement. */
 export type SuccesDe<T extends object> = Extract<ResultatTraitementDe<T>, { statut: 'succes' }>;
@@ -33,6 +34,8 @@ export interface Detail {
   valeur: string;
   testId?: string;
   numerique?: boolean;
+  /** Chiffre clé : affiché en tuile (avec cette icône) plutôt que dans la liste des détails. */
+  tuile?: NomIcone;
 }
 
 /**
@@ -171,29 +174,40 @@ export function Parcours<T extends object>({ config }: { config: ConfigParcours<
       )}
 
       {etat.etape === 'erreur' && (
-        <section aria-labelledby="titre-resultat" className="flex flex-col gap-4">
-          <div role="alert" className="encadre-erreur flex flex-col gap-2">
-            <h2
-              id="titre-resultat"
-              ref={refTitreResultat}
-              tabIndex={-1}
-              className="text-lg font-semibold"
-            >
-              Fichier refusé
-            </h2>
-            <p>{etat.message}</p>
-            {etat.renvoi !== undefined && <p>{RENVOIS[etat.renvoi]}</p>}
-            <NomFichier nom={etat.nomFichier} />
+        <section aria-labelledby="titre-resultat" className="flex max-w-3xl flex-col gap-5">
+          <div role="alert" className="encadre-erreur flex gap-4 px-6 py-5">
+            <Icone nom="erreur" className="mt-0.5 h-6 w-6 text-danger" />
+            <div className="flex min-w-0 flex-col gap-2">
+              <h2
+                id="titre-resultat"
+                ref={refTitreResultat}
+                tabIndex={-1}
+                className="text-lg font-semibold text-fg"
+              >
+                Fichier refusé
+              </h2>
+              <p className="text-fg">{etat.message}</p>
+              {etat.renvoi !== undefined && <p className="text-fg-muted">{RENVOIS[etat.renvoi]}</p>}
+              <NomFichier nom={etat.nomFichier} />
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className="bouton bouton-principal" onClick={recommencer}>
-              Choisir un autre fichier
-            </button>
+            {/* Une seule action principale : le renvoi s'il existe, sinon un nouveau dépôt. */}
             {etat.renvoi !== undefined && (
-              <Link href={OUTILS[etat.renvoi].href} className="bouton bouton-secondaire">
+              <Link href={OUTILS[etat.renvoi].href} className="bouton bouton-principal px-6">
+                <Icone nom={OUTILS[etat.renvoi].icone} />
                 Aller à « {OUTILS[etat.renvoi].libelle} »
+                <Icone nom="fleche" className="h-4 w-4" />
               </Link>
             )}
+            <button
+              type="button"
+              className={`bouton ${etat.renvoi === undefined ? 'bouton-principal px-6' : 'bouton-secondaire'}`}
+              onClick={recommencer}
+            >
+              <Icone nom="recommencer" className="h-[18px] w-[18px]" />
+              Choisir un autre fichier
+            </button>
           </div>
         </section>
       )}
@@ -215,7 +229,12 @@ export function Parcours<T extends object>({ config }: { config: ConfigParcours<
 }
 
 function NomFichier({ nom }: { nom: string }) {
-  return <p className="text-sm break-all opacity-80">Fichier : {nom}</p>;
+  return (
+    <p className="flex items-center gap-1.5 text-sm break-all text-fg-muted">
+      <Icone nom="fichier" className="h-4 w-4 text-fg-subtle" />
+      Fichier : {nom}
+    </p>
+  );
 }
 
 function Progression({
@@ -227,30 +246,45 @@ function Progression({
     totalPages === null
       ? 'Ouverture du fichier…'
       : `Lecture de la page ${pageLue} sur ${totalPages}…`;
+  const pourcentage = totalPages === null ? 0 : Math.round((pageLue / totalPages) * 100);
   return (
-    <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-lg border border-slate-300 bg-white px-8 py-12 text-center">
-      <p className="text-lg font-semibold text-slate-900" aria-hidden="true">
-        {libelle}
-      </p>
-      <div
-        role="progressbar"
-        aria-label="Lecture du PDF"
-        aria-valuemin={0}
-        aria-valuemax={totalPages ?? 1}
-        aria-valuenow={pageLue}
-        aria-valuetext={libelle}
-        className="h-2 w-full max-w-md overflow-hidden rounded-full bg-slate-200"
+    <div className="verre flex min-h-80 flex-col items-center justify-center gap-6 rounded-depot px-8 py-14 text-center">
+      <span
+        aria-hidden="true"
+        className="flex h-16 w-16 items-center justify-center rounded-carte border border-accent/40 bg-accent-glow text-accent"
       >
+        <Spinner className="h-7 w-7" />
+      </span>
+      <div className="flex w-full max-w-md flex-col gap-3">
+        <div className="flex items-baseline justify-between gap-4" aria-hidden="true">
+          <p className="text-base font-semibold text-fg">{libelle}</p>
+          {totalPages !== null && (
+            <p className="text-sm font-medium text-accent tabular-nums">{pourcentage} %</p>
+          )}
+        </div>
         <div
-          className={`h-full rounded-full bg-blue-700 transition-[width] duration-200 ${totalPages === null ? 'w-1/12 animate-pulse' : ''}`}
-          style={
-            totalPages === null
-              ? undefined
-              : { width: `${Math.max(4, (pageLue / totalPages) * 100)}%` }
-          }
-        />
+          role="progressbar"
+          aria-label="Lecture du PDF"
+          aria-valuemin={0}
+          aria-valuemax={totalPages ?? 1}
+          aria-valuenow={pageLue}
+          aria-valuetext={libelle}
+          className="h-1.5 w-full overflow-hidden rounded-full bg-surface-strong"
+        >
+          <div
+            className={`h-full rounded-full bg-accent transition-[width] duration-200 ease-premium ${totalPages === null ? 'w-1/12 animate-pulse' : ''}`}
+            style={
+              totalPages === null
+                ? undefined
+                : { width: `${Math.max(4, (pageLue / totalPages) * 100)}%` }
+            }
+          />
+        </div>
       </div>
-      <p className="text-sm break-all text-slate-600">{nomFichier}</p>
+      <p className="flex items-center gap-1.5 text-sm break-all text-fg-muted">
+        <Icone nom="fichier" className="h-4 w-4 text-fg-subtle" />
+        {nomFichier}
+      </p>
     </div>
   );
 }
@@ -278,34 +312,75 @@ function EcranAnomalies({
   const lignes = etat.anomalies.filter((a) => a.portee === 'ligne');
   const constats = etat.anomalies.filter((a) => a.portee === 'etat');
   return (
-    <section aria-labelledby="titre-resultat" className="flex flex-col gap-4">
-      <div role="alert" className="encadre-erreur flex flex-col gap-2">
-        <h2 id="titre-resultat" ref={refTitre} tabIndex={-1} className="text-lg font-semibold">
-          Liste non générée
-        </h2>
-        <p>{etat.message}</p>
-        {constats.length > 0 && (
-          <ul aria-label="Contrôles de l’état" className="list-disc pl-5 text-sm">
-            {constats.map((constat, index) => (
-              <li key={index}>{phraseConstat(constat)}</li>
-            ))}
-          </ul>
-        )}
-        <p className="text-sm">
-          {lignes.length > 0 && `${lignes.length} ligne${lignes.length > 1 ? 's' : ''} en cause. `}
-          Vérifiez le fichier exporté de Dealer Business, ou transmettez ce détail à l’assistance.
-        </p>
-        <NomFichier nom={etat.nomFichier} />
+    <section aria-labelledby="titre-resultat" className="flex flex-col gap-5">
+      <div role="alert" className="encadre-erreur flex gap-4 px-6 py-5">
+        <Icone nom="erreur" className="mt-0.5 h-6 w-6 text-danger" />
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2
+            id="titre-resultat"
+            ref={refTitre}
+            tabIndex={-1}
+            className="text-lg font-semibold text-fg"
+          >
+            Liste non générée
+          </h2>
+          <p>{etat.message}</p>
+          {constats.length > 0 && (
+            <ul
+              aria-label="Contrôles de l’état"
+              className="list-disc pl-5 text-sm marker:text-danger"
+            >
+              {constats.map((constat, index) => (
+                <li key={index}>{phraseConstat(constat)}</li>
+              ))}
+            </ul>
+          )}
+          <p className="text-sm text-fg-muted">
+            {lignes.length > 0 &&
+              `${lignes.length} ligne${lignes.length > 1 ? 's' : ''} en cause. `}
+            Vérifiez le fichier exporté de Dealer Business, ou transmettez ce détail à l’assistance.
+          </p>
+          <NomFichier nom={etat.nomFichier} />
+        </div>
       </div>
       {lignes.length > 0 && (
         <Anomalies anomalies={lignes} legende="Lignes qui n’ont pas pu être lues" />
       )}
       <div>
-        <button type="button" className="bouton bouton-principal" onClick={onRecommencer}>
+        <button type="button" className="bouton bouton-principal px-6" onClick={onRecommencer}>
+          <Icone nom="recommencer" className="h-[18px] w-[18px]" />
           Choisir un autre fichier
         </button>
       </div>
     </section>
+  );
+}
+
+/** Une tuile de chiffre clé (§6 « stat tiles »). */
+function Tuile({
+  terme,
+  valeur,
+  icone,
+  testId,
+}: {
+  terme: string;
+  valeur: string;
+  icone: NomIcone;
+  testId?: string | undefined;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1.5 rounded-champ border border-border bg-surface px-4 py-3">
+      <dt className="surtitre flex items-center gap-1.5">
+        <Icone nom={icone} className="h-4 w-4 text-accent" />
+        {terme}
+      </dt>
+      <dd
+        data-testid={testId}
+        className="truncate text-[22px] leading-tight font-semibold tracking-tight text-fg tabular-nums"
+      >
+        {valeur}
+      </dd>
+    </div>
   );
 }
 
@@ -323,42 +398,70 @@ function Succes<T extends object>({
   const { succes } = etat;
   const { avertissements } = succes;
   const actions = config.actions(succes);
+  const recapitulatif = config.recapitulatif(succes);
+  const details = config.details(succes);
+  const tuilesOutil = details.filter((d) => d.tuile !== undefined);
+  const lignesDetail = details.filter((d) => d.tuile === undefined);
   return (
     <section aria-labelledby="titre-resultat" className="flex flex-1 flex-col gap-5">
-      <div className="flex flex-col gap-5 rounded-lg border border-slate-300 bg-white p-6">
-        <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <h2
-              id="titre-resultat"
-              ref={refTitre}
-              tabIndex={-1}
-              className="text-2xl font-bold tracking-tight"
+      <div className="verre flex flex-col gap-5 p-5 lg:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-x-10 gap-y-4">
+          <div className="flex min-w-0 items-start gap-4">
+            <span
+              aria-hidden="true"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-champ border border-accent/40 bg-accent-glow text-accent"
             >
-              {config.titreSucces}
-            </h2>
-            <p
-              data-testid="recapitulatif"
-              className="text-lg font-medium text-slate-800 tabular-nums"
-            >
-              {formaterRecapitulatif(config.recapitulatif(succes))}
-            </p>
+              <Icone nom="succes" className="h-6 w-6" />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2
+                id="titre-resultat"
+                ref={refTitre}
+                tabIndex={-1}
+                className="text-2xl leading-tight font-bold tracking-[-0.02em] text-fg"
+              >
+                {config.titreSucces}
+              </h2>
+              <p data-testid="recapitulatif" className="text-sm text-fg-muted tabular-nums">
+                {formaterRecapitulatif(recapitulatif)}
+              </p>
+            </div>
           </div>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            {config.details(succes).map((detail) => (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1 text-sm">
+            {lignesDetail.map((detail) => (
               <Fragment key={detail.terme}>
-                <dt className="text-slate-500">{detail.terme}</dt>
+                <dt className="text-fg-subtle">{detail.terme}</dt>
                 <dd
                   data-testid={detail.testId}
-                  className={`font-medium break-words ${detail.numerique ? 'tabular-nums' : ''}`}
+                  className={`font-medium break-words text-fg ${detail.numerique ? 'tabular-nums' : ''}`}
                 >
                   {detail.valeur}
                 </dd>
               </Fragment>
             ))}
-            <dt className="text-slate-500">Fichier</dt>
-            <dd className="break-all text-slate-700">{etat.nomFichier}</dd>
+            <dt className="text-fg-subtle">Fichier</dt>
+            <dd className="max-w-[40ch] break-all text-fg-muted">{etat.nomFichier}</dd>
           </dl>
         </div>
+
+        <dl
+          aria-label="Chiffres clés"
+          className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3"
+        >
+          <Tuile terme="Articles" valeur={String(recapitulatif.nbArticles)} icone="articles" />
+          <Tuile terme="Sans casier" valeur={String(recapitulatif.nbSansCasier)} icone="casier" />
+          <Tuile terme="Pages" valeur={String(recapitulatif.nbPages)} icone="pages" />
+          {tuilesOutil.map((detail) => (
+            <Tuile
+              key={detail.terme}
+              terme={detail.terme}
+              valeur={detail.valeur}
+              icone={detail.tuile ?? 'valeur'}
+              testId={detail.testId}
+            />
+          ))}
+        </dl>
+
         <Actions
           generer={actions.generer}
           titreDocument={actions.titreDocument}
@@ -368,21 +471,20 @@ function Succes<T extends object>({
       </div>
 
       {avertissements.length > 0 && (
-        <details className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-amber-950">
-          <summary className="cursor-pointer font-medium">
+        <details className="encadre-avertissement group">
+          <summary className="flex cursor-pointer items-center gap-3 font-medium text-fg">
+            <Icone nom="avertissement" className="h-5 w-5 text-warning" />
             {avertissements.length} point{avertissements.length > 1 ? 's' : ''} à vérifier (non
             bloquant{avertissements.length > 1 ? 's' : ''})
           </summary>
-          <div className="mt-3">
+          <div className="mt-4">
             <Anomalies anomalies={avertissements} legende="Points à vérifier, non bloquants" />
           </div>
         </details>
       )}
 
-      <div className="flex flex-1 flex-col gap-2">
-        <h3 className="text-base font-semibold text-slate-800">
-          Aperçu, dans l’ordre d’impression
-        </h3>
+      <div className="flex flex-1 flex-col gap-2.5">
+        <h3 className="surtitre">Aperçu, dans l’ordre d’impression</h3>
         {config.apercu(succes)}
       </div>
     </section>

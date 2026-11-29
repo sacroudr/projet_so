@@ -1,20 +1,109 @@
 @import 'tailwindcss';
 
-@theme {
-  --font-sans: Arial, 'Liberation Sans', Arimo, Helvetica, sans-serif;
+/*
+ * Design system « Outils inventaire Gueudet » (docs/design-system.md, v1.0).
+ * Les valeurs vivent UNIQUEMENT ici : les composants passent par les utilitaires Tailwind
+ * générés depuis @theme (bg-surface, text-fg-muted, border-border…), jamais par un hex en dur.
+ */
+:root {
+  color-scheme: dark;
+
+  /* §3 Couleurs (thème sombre) */
+  --bg-deep: #05080a;
+  --bg-base: #0a1013;
+  --surface: rgb(255 255 255 / 0.04);
+  --surface-strong: rgb(255 255 255 / 0.07);
+  --border: rgb(255 255 255 / 0.08);
+  --border-strong: rgb(255 255 255 / 0.14);
+  --fg: #edefef;
+  --fg-muted: #9aa6a8;
+  --fg-subtle: #808c8e; /* DS v1.0 : #6b7779 = 4,14:1 sur bg-base, non conforme → éclairci (≥ 4,6:1 partout) */
+  --primary: #007979;
+  --primary-hover: #006b6b; /* DS v1.0 : #008a8a = 4,20:1 avec le blanc → assombri (6,33:1) */
+  --accent: #68c8b1;
+  --accent-glow: rgb(104 200 177 / 0.18);
+  --danger: #f87171;
+  --danger-bg: rgb(248 113 113 / 0.1);
+  --warning: #fbbf24;
+  --warning-bg: rgb(251 191 36 / 0.08);
+  /* Texte sur fond --primary (bouton principal). */
+  --on-primary: #ffffff;
+  /* Ombre unique (§5) : noir 40 %. */
+  --shadow-color: rgb(0 0 0 / 0.4);
+  /* Halos de fond : vert Gueudet très atténué (§5, 6–10 %). */
+  --halo: rgb(0 121 121 / 0.1);
+  --halo-accent: rgb(104 200 177 / 0.05);
 }
 
-:root {
-  color-scheme: light;
+/* Le @theme « inline » référence les variables ci-dessus ; la palette par défaut de Tailwind est
+ * retirée pour qu'aucune couleur hors design system ne puisse être utilisée par erreur. */
+@theme inline {
+  --color-*: initial;
+  --color-bg-deep: var(--bg-deep);
+  --color-bg-base: var(--bg-base);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-accent-glow: var(--accent-glow);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-on-primary: var(--on-primary);
+
+  /* §4 Typographie : Inter auto-hébergée (next/font, variable posée sur <html>). */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+
+  /* §5 Formes, effets, mouvement */
+  --radius-champ: 12px;
+  --radius-carte: 16px;
+  --radius-depot: 24px;
+  --shadow-carte: 0 10px 30px -10px var(--shadow-color), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --shadow-halo: 0 0 0 1px rgb(104 200 177 / 0.25), 0 8px 28px -6px var(--accent-glow);
+  --ease-premium: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html {
+  background-color: var(--bg-deep);
 }
 
 body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+  @apply text-fg antialiased;
+  background-color: var(--bg-base);
+  background-image: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-base) 55%);
+  font-feature-settings: 'cv11', 'ss01';
 }
 
-/* Focus clavier toujours visible (§7 accessibilité). */
+/* 2 halos flous très discrets, statiques, derrière tout le contenu (§5). */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40rem 28rem at 12% -6%, var(--halo), transparent 70%),
+    radial-gradient(36rem 30rem at 92% 108%, var(--halo-accent), transparent 70%);
+  filter: blur(24px);
+}
+
+::selection {
+  background-color: var(--accent-glow);
+  color: var(--fg);
+}
+
+/* Focus clavier toujours visible, en menthe (§3 --accent ≥ 9:1 sur le fond). */
 :focus-visible {
-  @apply outline-2 outline-offset-2 outline-blue-700;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Titres focalisés par programme (annonce du résultat) : pas de cadre, ce ne sont pas des commandes. */
@@ -22,27 +111,73 @@ body {
   outline: none;
 }
 
-/* Largeur de lecture : 1280 px → 4K (au-delà de ~1800 px, le tableau resterait trop étiré). */
-@utility conteneur {
-  @apply mx-auto w-full max-w-7xl px-8 2xl:max-w-[1760px] 2xl:px-12;
+/* Aucune animation si l'utilisateur l'a demandé (§5). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
+/* Largeur de lecture §7 : contenu max-w-6xl (72rem), max-w-7xl (80rem) ≥ 1536 px ;
+ * gouttières 24 → 40 px AJOUTÉES autour (à 1280 px, le tableau dispose des 1152 px pleins). */
+@utility conteneur {
+  --gouttiere: 24px;
+  --largeur-contenu: var(--container-6xl);
+  margin-inline: auto;
+  width: 100%;
+  max-width: calc(var(--largeur-contenu) + 2 * var(--gouttiere));
+  padding-inline: var(--gouttiere);
+  @variant lg {
+    --gouttiere: 40px;
+  }
+  @variant 2xl {
+    --largeur-contenu: var(--container-7xl);
+  }
+}
+
+/* Carte « verre » (§5). */
+@utility verre {
+  @apply rounded-carte border border-border bg-surface shadow-carte backdrop-blur-xl;
+}
+
+/* Boutons (§6) : hauteur ≥ 44 px, rayon 12 px, transitions 150–250 ms. */
 @utility bouton {
-  @apply inline-flex items-center justify-center gap-2 rounded-md px-5 py-2.5 text-base font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-champ px-5 text-[15px] font-semibold whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-premium select-none disabled:cursor-not-allowed disabled:opacity-60;
 }
 
 @utility bouton-principal {
-  @apply bg-blue-700 text-white hover:bg-blue-800 active:bg-blue-900;
+  @apply bg-primary text-on-primary shadow-halo hover:bg-primary-hover active:translate-y-px;
 }
 
 @utility bouton-secondaire {
-  @apply border border-slate-400 bg-white text-slate-900 hover:bg-slate-100;
+  @apply border border-border-strong bg-surface text-fg backdrop-blur-xl hover:border-accent/40 hover:bg-surface-strong active:translate-y-px;
 }
 
 @utility bouton-discret {
-  @apply text-blue-800 underline-offset-4 hover:bg-slate-100 hover:underline;
+  @apply px-3 text-accent underline-offset-4 hover:bg-surface hover:underline;
 }
 
+/* Alertes (§6) : fond teinté + bordure gauche colorée ; l'icône est posée par le composant. */
 @utility encadre-erreur {
-  @apply rounded-md border border-red-300 border-l-4 border-l-red-700 bg-red-50 px-5 py-4 text-red-950;
+  @apply rounded-carte border border-danger/25 border-l-4 border-l-danger bg-danger-bg px-5 py-4 text-fg backdrop-blur-xl;
+}
+
+@utility encadre-avertissement {
+  @apply rounded-carte border border-warning/25 border-l-4 border-l-warning bg-warning-bg px-5 py-4 text-fg backdrop-blur-xl;
+}
+
+/* En-tête de tableau collant : teinte --surface-strong posée sur un fond OPAQUE (--bg-base),
+ * sinon les lignes qui défilent dessous transparaîtraient. */
+@utility entete-tableau {
+  background: linear-gradient(var(--surface-strong), var(--surface-strong)), var(--bg-base);
+}
+
+/* Petite capitale d'intitulé (pastilles, en-têtes de tuiles). */
+@utility surtitre {
+  @apply text-xs font-medium tracking-[0.08em] text-fg-muted uppercase;
 }

@@ -40,16 +40,19 @@ function piedValeurEcarts(valeurCentimes: number | null) {
   return function Pied(nbColonnes: number) {
     return (
       <tfoot data-testid="apercu-valeur-ecarts">
-        <tr className="font-semibold text-slate-900">
-          <td colSpan={NB_COLONNES_AVANT_TOTAL} className="border-t border-slate-300" />
+        <tr className="font-semibold text-fg">
+          <td
+            colSpan={NB_COLONNES_AVANT_TOTAL}
+            className="entete-tableau sticky bottom-0 border-t border-border-strong"
+          />
           <th
             scope="row"
             colSpan={nbColonnes - NB_COLONNES_AVANT_TOTAL - 1}
-            className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-left"
+            className="entete-tableau sticky bottom-0 border-t border-border-strong px-2.5 py-2.5 text-left"
           >
             Valeur des écarts
           </th>
-          <td className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-right tabular-nums">
+          <td className="entete-tableau sticky bottom-0 border-t border-border-strong px-2.5 py-2.5 text-right text-accent tabular-nums">
             {formaterCentimes(valeurCentimes)}
           </td>
         </tr>
@@ -77,6 +80,7 @@ const CONFIG: ConfigParcours<DonneesEcarts> = {
         valeur: formaterCentimes(recapitulatif.valeurEcartsCentimes),
         testId: 'valeur-ecarts',
         numerique: true,
+        tuile: 'valeur',
       });
     }
     return details;

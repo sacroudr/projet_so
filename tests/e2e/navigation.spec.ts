@@ -53,6 +53,13 @@ test.describe('barre de navigation', () => {
     page,
   }) => {
     await page.goto('/');
+    // Lien d'évitement d'abord (visible au focus), puis le logo (retour à l'accueil).
+    await page.keyboard.press('Tab');
+    const evitement = page.getByRole('link', { name: 'Aller au contenu' });
+    await expect(evitement).toBeFocused();
+    await expect(evitement).toBeInViewport();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Gueudet' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(lien(page, ECARTS)).toBeFocused();
     await page.keyboard.press('Tab');
@@ -65,6 +72,21 @@ test.describe('barre de navigation', () => {
     await expect(lien(page, TRI)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
+  });
+
+  test('lien d’évitement : Entrée amène au contenu ; le logo ramène à l’accueil', async ({
+    page,
+  }) => {
+    await page.goto('/tri-liste');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('main')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
+
+    await page.getByRole('link', { name: 'Gueudet' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await verifierActif(page, ECARTS, TRI);
   });
 
   test('accès direct à /tri-liste : en-têtes de sécurité, onglet actif, dépôt propre à la page', async ({

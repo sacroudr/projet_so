@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ListeComptage } from '@/lib/generation/documentDbs';
 import { MESSAGES } from '@/lib/messages';
+import { Icone, Spinner } from './Icone';
 
 export interface ActionsProps {
   /** Génère le PDF (appelé à chaque clic, pour dater la liste de l'instant, RG-13). */
@@ -96,16 +97,16 @@ export function Actions({
   };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-col gap-3 border-t border-border pt-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <button
           type="button"
-          className="bouton bouton-principal"
+          className="bouton bouton-principal px-6"
           onClick={() => void executer('telecharger')}
           disabled={enCours !== null}
           aria-busy={enCours === 'telecharger'}
         >
-          <IconeTelecharger />
+          {enCours === 'telecharger' ? <Spinner /> : <Icone nom="telecharger" />}
           {enCours === 'telecharger' ? 'Préparation…' : libelleTelecharger}
         </button>
         <button
@@ -115,53 +116,24 @@ export function Actions({
           disabled={enCours !== null}
           aria-busy={enCours === 'imprimer'}
         >
-          <IconeImprimer />
+          {enCours === 'imprimer' ? <Spinner /> : <Icone nom="imprimer" />}
           {enCours === 'imprimer' ? 'Préparation…' : 'Imprimer'}
         </button>
+        <p className="max-w-[34ch] text-[13px] leading-snug text-fg-muted">
+          Imprimez en A4, en <strong className="font-semibold text-fg">taille réelle</strong> (pas
+          «&nbsp;Ajuster à la page&nbsp;»).
+        </p>
         <button type="button" className="bouton bouton-discret ml-auto" onClick={onRecommencer}>
+          <Icone nom="recommencer" className="h-[18px] w-[18px]" />
           Traiter un autre fichier
         </button>
       </div>
-      <p className="text-sm text-slate-600">
-        Imprimez en A4, en <strong className="font-semibold">taille réelle</strong> (pas « Ajuster à
-        la page »).
-      </p>
       {erreur !== null && (
-        <p role="alert" className="encadre-erreur text-sm">
+        <p role="alert" className="encadre-erreur flex items-start gap-3 text-sm">
+          <Icone nom="erreur" className="mt-px h-5 w-5 text-danger" />
           {erreur}
         </p>
       )}
     </div>
-  );
-}
-
-const PROPS_ICONE = {
-  'aria-hidden': true,
-  viewBox: '0 0 24 24',
-  className: 'h-5 w-5 shrink-0',
-  fill: 'none',
-  stroke: 'currentColor',
-  strokeWidth: 1.8,
-  strokeLinecap: 'round',
-  strokeLinejoin: 'round',
-} as const;
-
-function IconeTelecharger() {
-  return (
-    <svg {...PROPS_ICONE}>
-      <path d="M12 4v11" />
-      <path d="m7 10 5 5 5-5" />
-      <path d="M5 20h14" />
-    </svg>
-  );
-}
-
-function IconeImprimer() {
-  return (
-    <svg {...PROPS_ICONE}>
-      <path d="M7 9V4h10v5" />
-      <rect x="4" y="9" width="16" height="7" rx="1.5" />
-      <path d="M7 14h10v6H7z" />
-    </svg>
   );
 }

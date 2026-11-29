@@ -25,8 +25,9 @@ export interface ApercuProps<L> {
   pied?: (nbColonnes: number) => ReactNode;
 }
 
-const CELLULE = 'border-b border-slate-200 px-3 py-1.5 whitespace-pre';
-const ENTETE = 'border-b border-slate-300 bg-slate-100 px-3 py-2 font-semibold text-slate-700';
+const CELLULE = 'border-b border-border px-2.5 py-[7px] whitespace-pre';
+const ENTETE =
+  'entete-tableau border-b border-border-strong px-2.5 py-2.5 text-xs font-semibold tracking-[0.02em] whitespace-nowrap text-fg-muted';
 
 /**
  * Aperçu du tableau tel qu'il sera imprimé (US-08) : mêmes colonnes et même ordre que le PDF,
@@ -40,12 +41,12 @@ export function Apercu<L>({ lignes, colonnes, libelle, legende, pied }: ApercuPr
   return (
     <div
       // Occupe la hauteur restante de l'écran (flex), au moins 18rem ; en-tête collant.
-      className="min-h-72 flex-1 basis-0 overflow-auto rounded-md border border-slate-300 bg-white"
+      className="verre min-h-72 flex-1 basis-0 overflow-auto"
       tabIndex={0}
       role="region"
       aria-label={libelle}
     >
-      <table className="w-full border-collapse text-left text-sm">
+      <table className="w-full border-separate border-spacing-0 text-left text-sm">
         <caption className="sr-only">{legende}</caption>
         <thead className="sticky top-0 z-10">
           <tr>
@@ -70,21 +71,21 @@ export function Apercu<L>({ lignes, colonnes, libelle, legende, pied }: ApercuPr
                 <tr aria-hidden="true">
                   <td
                     colSpan={nbColonnes}
-                    className="border-y border-slate-300 bg-slate-50 px-3 py-1 text-xs font-medium tracking-wide text-slate-600 uppercase"
+                    className="border-b border-border-strong bg-accent-glow/30 px-3 py-1.5 text-xs font-semibold tracking-[0.08em] text-accent uppercase"
                   >
                     Page {index / parPage + 1}
                   </td>
                 </tr>
               )}
-              <tr className="hover:bg-blue-50">
-                <td className={`${CELLULE} text-right text-slate-500 tabular-nums`}>{index + 1}</td>
+              <tr className="transition-colors duration-150 hover:bg-surface-strong">
+                <td className={`${CELLULE} text-right text-fg-subtle tabular-nums`}>{index + 1}</td>
                 {colonnes.map((colonne) => (
                   <td
                     key={colonne.intitule}
                     className={[
                       CELLULE,
                       colonne.numerique ? 'text-right tabular-nums' : '',
-                      colonne.accent ? 'font-medium' : '',
+                      colonne.accent ? 'font-medium text-fg' : 'text-fg/85',
                     ].join(' ')}
                   >
                     {colonne.valeur(ligne)}

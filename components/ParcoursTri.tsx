@@ -38,15 +38,15 @@ function piedTotal(total: RangeeTotalListe | null) {
   return function Pied(nbColonnes: number) {
     return (
       <tfoot data-testid="apercu-total-valorisation">
-        <tr className="text-slate-900">
+        <tr className="font-semibold text-fg">
           <th
             scope="row"
             colSpan={nbColonnes - 1}
-            className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-left font-normal"
+            className="entete-tableau sticky bottom-0 border-t border-border-strong px-2.5 py-2.5 text-left"
           >
             {total.libelle}
           </th>
-          <td className="border-t border-slate-300 bg-slate-50 px-3 py-2 text-right tabular-nums">
+          <td className="entete-tableau sticky bottom-0 border-t border-border-strong px-2.5 py-2.5 text-right text-accent tabular-nums">
             {formaterValeurTotal(total.valeur)}
           </td>
         </tr>
@@ -77,6 +77,7 @@ const CONFIG: ConfigParcours<DonneesTri> = {
         terme: 'Comptage n°',
         valeur: recapitulatif.numeroListing,
         testId: 'listing',
+        tuile: 'numero',
       });
     }
     if (recapitulatif.totalValorisation !== null) {
@@ -85,6 +86,7 @@ const CONFIG: ConfigParcours<DonneesTri> = {
         valeur: formaterValeurTotal(recapitulatif.totalValorisation.valeur),
         testId: 'total-valorisation',
         numerique: true,
+        tuile: 'valeur',
       });
     }
     return details;
