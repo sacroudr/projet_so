@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { PHASE_DEVELOPMENT_SERVER } from 'next/constants';
 
 /**
  * En-têtes de sécurité (architecture.md §8).
@@ -81,4 +82,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Le serveur de développement (`next dev`) écrit dans `.next-dev`, le build (`next build`,
+ * tests e2e, Vercel) dans `.next` : lancer un build pendant que `next dev` tourne ne casse
+ * plus le serveur de développement (« Cannot find module './897.js' »).
+ */
+export default function configuration(phase: string): NextConfig {
+  return { ...nextConfig, distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next' };
+}

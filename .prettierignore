@@ -1,4 +1,5 @@
 .next
+.next-dev
 node_modules
 public/pdf.worker.min.mjs
 tests/fixtures
