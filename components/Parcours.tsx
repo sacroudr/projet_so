@@ -330,7 +330,7 @@ function EcranAnomalies({
           <p className="text-sm text-fg-muted">
             {lignes.length > 0 &&
               `${lignes.length} ligne${lignes.length > 1 ? 's' : ''} en cause. `}
-            Vérifiez le fichier exporté de Dealer Business, ou transmettez ce détail à l’assistance.
+            Vérifier le fichier exporté de Dealer Business, ou transmettre ce détail à l’assistance.
           </p>
           <NomFichier nom={etat.nomFichier} />
         </div>

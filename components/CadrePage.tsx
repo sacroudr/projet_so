@@ -53,7 +53,7 @@ export function MentionConfidentialite() {
     <footer className="border-t border-border bg-bg-deep/60 backdrop-blur-xl">
       <p className="conteneur flex items-center gap-2 py-3.5 text-sm text-fg-subtle">
         <Icone nom="cadenas" className="h-4 w-4 text-fg-subtle" />
-        Votre fichier est traité sur votre ordinateur, il n’est envoyé nulle part.
+        Le fichier est traité sur cet ordinateur, il n’est envoyé nulle part.
       </p>
     </footer>
   );

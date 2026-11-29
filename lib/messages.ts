@@ -3,7 +3,7 @@ export const MESSAGES = {
   pasUnPdf: 'Le fichier doit être un PDF exporté de Dealer Business.',
   pasEtatEcarts: "Ce PDF n'est pas un état « Ecarts d'inventaire » de Dealer Business.",
   pdfScanne:
-    'Ce PDF ne contient pas de texte (document scanné). Exportez-le directement depuis Dealer Business.',
+    'Ce PDF ne contient pas de texte (document scanné). L’exporter directement depuis Dealer Business.',
   videOuCorrompu: 'Le fichier est vide ou corrompu.',
   protege: 'Le PDF est protégé par mot de passe.',
   aucunArticle: 'Aucun article en écart : rien à recompter',
@@ -13,13 +13,13 @@ export const MESSAGES = {
   tropComplexe:
     "Le PDF est trop complexe pour être lu : ce n'est pas un état « Ecarts d'inventaire » exporté de Dealer Business.",
   delaiDepasse:
-    'La lecture du PDF a pris trop de temps et a été interrompue. Vérifiez que le fichier est bien un état exporté de Dealer Business.',
-  unSeulFichier: 'Déposez un seul fichier à la fois.',
+    'La lecture du PDF a pris trop de temps et a été interrompue. Vérifier que le fichier est bien un état exporté de Dealer Business.',
+  unSeulFichier: 'Déposer un seul fichier à la fois.',
   lignesIllisibles:
     'Certaines lignes n’ont pas pu être lues : la liste de comptage n’est pas générée.',
-  generationImpossible: 'La liste de comptage n’a pas pu être préparée. Réessayez.',
+  generationImpossible: 'La liste de comptage n’a pas pu être préparée. Réessayer.',
   fenetreBloquee:
-    'Le navigateur a bloqué l’ouverture d’un nouvel onglet. Autorisez-la, ou téléchargez la liste puis imprimez-la.',
+    'Le navigateur a bloqué l’ouverture d’un nouvel onglet. L’autoriser, ou télécharger la liste puis l’imprimer.',
   // Demande 2 : tri d'une « Liste de comptage »
   pasListeComptage: "Ce PDF n'est pas une « Liste de comptage » de Dealer Business.",
   etatEcartsSurTri: "Ce PDF est un état « Ecarts d'inventaire », pas une « Liste de comptage ».",
@@ -43,7 +43,7 @@ export type Outil = 'ecarts' | 'triListe';
  */
 export const RENVOIS: Readonly<Record<Outil, string>> = {
   ecarts:
-    'Pour préparer la liste des articles à recompter à partir de cet état, utilisez l’onglet « Écarts → Liste de comptage ».',
+    'Pour préparer la liste des articles à recompter à partir de cet état, utiliser l’onglet « Liste des écarts → Liste de comptage ».',
   triListe:
-    'C’est une « Liste de comptage » : pour la trier par casier, utilisez l’onglet « Trier une liste de comptage ».',
+    'C’est une « Liste de comptage » : pour la trier par casier, utiliser l’onglet « Trier la liste des pièces non comptées ».',
 };

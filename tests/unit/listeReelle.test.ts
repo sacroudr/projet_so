@@ -677,7 +677,7 @@ describe('intitulé de la dernière colonne', () => {
   });
 });
 
-describe('orchestration (page « Trier une liste de comptage »)', () => {
+describe('orchestration (page « Trier la liste des pièces non comptées »)', () => {
   function fichier(nom: string, contenu: Uint8Array): FichierDepose {
     return { name: nom, size: contenu.length, arrayBuffer: async () => contenu.slice().buffer };
   }

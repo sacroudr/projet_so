@@ -5,8 +5,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { capturer, surveiller, type Surveillance } from './outils';
 
-const ECARTS = 'Écarts → Liste de comptage';
-const TRI = 'Trier une liste de comptage';
+const ECARTS = 'Liste des écarts → Liste de comptage';
+const TRI = 'Trier la liste des pièces non comptées';
 
 const navigation = (page: Page) => page.getByRole('navigation', { name: 'Outils' });
 const lien = (page: Page, nom: string) => navigation(page).getByRole('link', { name: nom });
@@ -47,6 +47,45 @@ test.describe('barre de navigation', () => {
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
     await verifierActif(page, ECARTS, TRI);
+  });
+
+  test('libellés longs : la barre tient sur une ligne dès 1024 px, sans défilement horizontal', async ({
+    page,
+  }) => {
+    for (const largeur of [1024, 1280]) {
+      await page.setViewportSize({ width: largeur, height: 800 });
+      await page.goto('/');
+      const mesure = await navigation(page).evaluate((nav) => {
+        const liens = [...nav.querySelectorAll('a')];
+        // Nombre de lignes du texte de chaque onglet : sommets distincts des boîtes du texte.
+        const lignes = (a: HTMLAnchorElement) => {
+          const texte = [...a.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
+          if (texte === undefined) return 0;
+          const plage = document.createRange();
+          plage.selectNodeContents(texte);
+          return new Set([...plage.getClientRects()].map((r) => Math.round(r.top))).size;
+        };
+        return {
+          lignesParLien: liens.map(lignes),
+          droite: Math.max(...liens.map((a) => a.getBoundingClientRect().right)),
+          largeurPage: document.documentElement.scrollWidth,
+        };
+      });
+      expect(mesure.lignesParLien).toEqual([1, 1]);
+      expect(mesure.droite).toBeLessThanOrEqual(largeur);
+      expect(mesure.largeurPage).toBe(largeur);
+    }
+  });
+
+  test('textes à l’infinitif : aucun verbe à la 2e personne du pluriel, ni « vous / votre »', async ({
+    page,
+  }) => {
+    const deuxiemePersonne = /\p{L}{2,}ez\b|\b(?:vous|votre|vos)\b/iu;
+    for (const chemin of ['/', '/tri-liste']) {
+      await page.goto(chemin);
+      await expect(page.getByText(/^Glisser-déposer ici/)).toBeVisible();
+      expect(await page.locator('body').innerText()).not.toMatch(deuxiemePersonne);
+    }
   });
 
   test('accessible au clavier : Tab sur les liens, Entrée pour changer de page', async ({
@@ -96,7 +135,7 @@ test.describe('barre de navigation', () => {
     expect(reponse?.headers()['content-security-policy']).toContain("object-src 'none'");
     expect(reponse?.headers()['x-robots-tag']).toContain('noindex');
     await verifierActif(page, TRI, ECARTS);
-    await expect(page.getByText('Glissez-déposez ici la « Liste de comptage »')).toBeVisible();
+    await expect(page.getByText('Glisser-déposer ici la « Liste de comptage »')).toBeVisible();
     await expect(page.getByLabel('Fichier PDF « Liste de comptage »')).toHaveAttribute(
       'accept',
       'application/pdf',

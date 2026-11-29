@@ -252,6 +252,80 @@ export function pagesPour(
   return pages;
 }
 
+/** Nombre d'articles d'un état DBS de `nbPages` pages pleines (37 lignes par page). */
+export const articlesPourPages = (nbPages: number): number => nbPages * LIGNES_MAX_PAR_PAGE;
+
+const FOURNISSEURS = ['SUNROADEQUIP', 'TRIGANO', 'FIAMMA', 'THULE', 'DOMETIC', 'TRUMA', 'CBE'];
+const CONSTRUCTEURS = ['ACCESTORE', 'FIAMMA', 'THULE', 'DOMETIC', 'TRUMA', 'CBE', 'REIMO'];
+const DESIGNATIONS = [
+  'LYRE HAUTE PRESSION 70 CM',
+  'JOINT DE PORTE CELLULE',
+  'SERRURE PORTILLON COFFRE',
+  'AERATEUR DE TOIT 40X40',
+  'CABLE RALLONGE 25 M',
+  'POMPE A EAU 12V 10L',
+  'STORE BANNE F45S 350',
+  'KIT FIXATION PORTE-VELO',
+];
+
+/** « -1 234,56 » : montant DBS (espace des milliers, virgule décimale). */
+function montantDbs(centimes: number): string {
+  const signe = centimes < 0 ? '-' : '';
+  const absolu = Math.abs(centimes);
+  const entier = Math.floor(absolu / 100)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  return `${signe}${entier},${(absolu % 100).toString().padStart(2, '0')}`;
+}
+
+/**
+ * Articles VARIÉS et cohérents pour les mesures de capacité (100 pages et plus) : fournisseurs,
+ * casiers (1 sur 4 sans casier), désignations, quantités et PMP différents d'une ligne à
+ * l'autre, Ecart = Qté compt − Qté théo. et Mont. Ecart = Ecart × PMP. Références uniques.
+ * Renvoie aussi la « Valeur des écarts » (somme des Mont. Ecart) au format DBS.
+ */
+export function articlesVaries(nombre: number): { lignes: ArticleSynth[]; valeurEcarts: string } {
+  let totalCentimes = 0;
+  const lignes = Array.from({ length: nombre }, (_, i) => {
+    const qteTheo = (i % 9) + 1;
+    const qteCompt = qteTheo + ((i % 5) - 2 || 1);
+    const ecart = qteCompt - qteTheo;
+    const pmpCentimes = 199 + ((i * 7_919) % 250_000);
+    const montant = ecart * pmpCentimes;
+    totalCentimes += montant;
+    const allee = String.fromCharCode(65 + (i % 26));
+    return article(i + 1, {
+      fournisseur: FOURNISSEURS[i % FOURNISSEURS.length] ?? 'SUNROADEQUIP',
+      constructeur: CONSTRUCTEURS[(i * 3) % CONSTRUCTEURS.length] ?? 'ACCESTORE',
+      reference: `R${((i * 7_727) % 1_000_000).toString().padStart(6, '0')}`,
+      designation: DESIGNATIONS[i % DESIGNATIONS.length] ?? 'ARTICLE',
+      localisation: i % 4 === 0 ? '' : `${allee}${String((i * 13) % 100).padStart(2, '0')}B00`,
+      qteTheo: montantDbs(qteTheo * 100),
+      qteCompt: montantDbs(qteCompt * 100),
+      qteStock: montantDbs(qteTheo * 100),
+      ecart: montantDbs(ecart * 100),
+      pmp: montantDbs(pmpCentimes),
+      montantEcart: montantDbs(montant),
+    });
+  });
+  return { lignes, valeurEcarts: montantDbs(totalCentimes) };
+}
+
+/** État « Ecarts d'inventaire » réaliste de `nbPages` pages pleines (37 articles par page). */
+export async function etatVolumineux(nbPages: number): Promise<{
+  octets: Uint8Array;
+  nbArticles: number;
+  nbSansCasier: number;
+}> {
+  const nbArticles = articlesPourPages(nbPages);
+  const { lignes, valeurEcarts } = articlesVaries(nbArticles);
+  return {
+    octets: await etatSynthetique(pagesPour(lignes, {}, valeurEcarts)),
+    nbArticles,
+    nbSansCasier: lignes.filter((l) => (l.localisation ?? '') === '').length,
+  };
+}
+
 /** Signature PNG suivie de quelques octets : un « .pdf » qui n'en est pas un. */
 export const OCTETS_PNG = new Uint8Array([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,

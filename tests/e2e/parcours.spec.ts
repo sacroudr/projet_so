@@ -31,7 +31,7 @@ test.describe('parcours complet', () => {
     await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
     await expect(
-      page.getByText('Votre fichier est traité sur votre ordinateur, il n’est envoyé nulle part.'),
+      page.getByText('Le fichier est traité sur cet ordinateur, il n’est envoyé nulle part.'),
     ).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', 'application/pdf');
 

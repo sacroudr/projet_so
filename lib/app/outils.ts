@@ -26,17 +26,18 @@ export interface DescriptionOutil {
 export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   ecarts: {
     href: '/',
-    libelle: 'Écarts → Liste de comptage',
+    libelle: 'Liste des écarts → Liste de comptage',
     icone: 'ecarts',
     rubrique: 'Écarts d’inventaire',
     description: 'Préparer la liste des articles à recompter depuis un état des écarts.',
   },
   triListe: {
     href: '/tri-liste',
-    libelle: 'Trier une liste de comptage',
+    libelle: 'Trier la liste des pièces non comptées',
     icone: 'tri',
     rubrique: 'Tri par casier',
-    description: 'Trier une liste de comptage DBS par casier, sans la quantité théorique.',
+    description:
+      'Trier par casier la liste de comptage DBS des pièces non comptées, sans la quantité théorique.',
   },
 };
 

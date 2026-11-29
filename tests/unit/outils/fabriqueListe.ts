@@ -3,7 +3,7 @@
  * tests/fixtures/modele.pdf (liste DBS de 28 pages déjà triée par casier, colonne PA).
  * Les lignes du modèle sont mélangées avec une graine fixe puis réimprimées au gabarit DBS
  * AVEC la colonne « Qté théo. » (JEU_MODELE_DBS) : c'est une entrée réaliste, que la page
- * « Trier une liste de comptage » doit remettre dans l'ordre du modèle.
+ * « Trier la liste des pièces non comptées » doit remettre dans l'ordre du modèle.
  *
  * Node uniquement (lit les polices dans public/fonts). Utilisée par les tests unitaires et par
  * scripts/generer-exemples-tri.ts, qui écrit les fixtures tests/fixtures/liste_melangee*.pdf.
@@ -15,7 +15,7 @@ import { PDFDocument, StandardFonts, setCharacterSpacing } from 'pdf-lib';
 import type { LigneListe, ResultatLectureListe } from '@/lib/domain/types';
 import { dessinerPageListe, preparerPolice } from '@/lib/generation/dessinerPage';
 import { formaterDateGeneration, paginer, type PolicesListe } from '@/lib/generation/documentDbs';
-import { JEU_MODELE_DBS, PAGE } from '@/lib/generation/gabarit';
+import { JEU_MODELE_DBS, PAGE, TABLEAU } from '@/lib/generation/gabarit';
 
 const racine = fileURLToPath(new URL('../../../', import.meta.url));
 
@@ -158,5 +158,34 @@ export async function fabriquerPetiteListeMelangee(
   modele: ResultatLectureListe,
 ): Promise<ListeFabriquee> {
   const lignes = melanger(echantillon(modele.lignes), GRAINE_MELANGE + 1);
+  return { lignes, octets: await imprimerListeEntree(modele, lignes) };
+}
+
+/** 1er caractère des Références reprises (rare en tête des références réelles du modèle). */
+const LETTRES_REPRISE = 'QWXYJKVZ';
+
+/** Nombre de lignes d'une liste DBS de `nbPages` pages pleines (40 lignes par page). */
+export const lignesPourPages = (nbPages: number): number => nbPages * TABLEAU.lignes.nombre;
+
+/**
+ * Grande liste NON TRIÉE (mesures de capacité, 100 pages et plus) : les lignes réelles du
+ * modèle, reprises autant de fois que nécessaire puis mélangées. Chaque reprise après la
+ * première remplace le 1er caractère de la Référence par une lettre propre à la reprise (même
+ * longueur, donc même largeur imprimée à un caractère près) : pas de doublon exact.
+ */
+export async function fabriquerListeVolumineuse(
+  modele: ResultatLectureListe,
+  nbLignes: number,
+): Promise<ListeFabriquee> {
+  const source = modele.lignes;
+  const lignes = melanger(
+    Array.from({ length: nbLignes }, (_, i): LigneListe => {
+      const ligne = source[i % source.length] as LigneListe;
+      const reprise = Math.floor(i / source.length);
+      if (reprise === 0) return ligne;
+      const reference = `${LETTRES_REPRISE[(reprise - 1) % LETTRES_REPRISE.length]}${ligne.reference.slice(1)}`;
+      return { ...ligne, reference };
+    }),
+  );
   return { lignes, octets: await imprimerListeEntree(modele, lignes) };
 }

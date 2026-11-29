@@ -19,7 +19,7 @@ import {
 } from './traiterFichier';
 
 /**
- * Orchestration de la page « Trier une liste de comptage » (demande 2), sur le même parcours
+ * Orchestration de la page « Trier la liste des pièces non comptées » (demande 2), sur le même parcours
  * que l'état d'écarts (traiterAvec) : lecture → contrôles → tri DBS → récapitulatif ; la
  * génération (pdf-lib) n'est chargée qu'au clic.
  */

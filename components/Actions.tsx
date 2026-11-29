@@ -122,7 +122,7 @@ export function Actions({
         {/* Écran étroit : la consigne passe sous les boutons (ordre visuel seul, elle n'est pas
             focalisable) plutôt que de renvoyer « Traiter un autre fichier » à la ligne. */}
         <p className="max-w-[34ch] text-[13px] leading-snug text-fg-muted etroit:order-last etroit:max-w-none etroit:basis-full">
-          Imprimez en A4, en <strong className="font-semibold text-fg">taille réelle</strong> (pas
+          Imprimer en A4, en <strong className="font-semibold text-fg">taille réelle</strong> (pas
           «&nbsp;Ajuster à la page&nbsp;»).
         </p>
         <button type="button" className="bouton bouton-discret ml-auto" onClick={onRecommencer}>

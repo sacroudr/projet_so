@@ -296,7 +296,7 @@ describe('génération de la liste triée', () => {
   });
 });
 
-describe('orchestration de la page « Trier une liste de comptage »', () => {
+describe('orchestration de la page « Trier la liste des pièces non comptées »', () => {
   it('petite liste : récapitulatif « 60 articles · N sans casier · 2 pages », lignes triées', async () => {
     const resultat = await traiterListeComptage(
       [fichier('liste_melangee_2p.pdf', lireFixture('liste_melangee_2p.pdf'))],

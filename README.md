@@ -8,7 +8,7 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Deux outils**, reliés par une barre de navigation : « Écarts → Liste de comptage » (`/`) et « Trier une liste de comptage » (`/tri-liste`).
+- **Deux outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage » (`/`) et « Trier la liste des pièces non comptées » (`/tri-liste`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
 - **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack
@@ -54,6 +54,17 @@ Aucune variable d'environnement n'est requise : le traitement se fait dans le na
 1. Lancez `npm run dev` puis ouvrez `http://localhost:3000`.
 2. Déposez le PDF « Ecarts d'inventaire » (un seul fichier, 10 Mo maximum, 200 pages maximum).
 3. Vérifiez le récapitulatif et l'aperçu, puis téléchargez ou imprimez la liste (A4, taille réelle).
+
+### Capacité (mesurée le 29/11/2026)
+
+Un document de **100 pages** passe sans difficulté dans les deux outils (tests `tests/unit/robustesse-performance.test.ts` et `tests/e2e/capacite.spec.ts`, seuil 15 s) :
+
+| Entrée (100 pages) | Taille | Node : lecture + contrôles + génération | Chromium : dépôt → récapitulatif → téléchargement | Sortie |
+| --- | --- | --- | --- | --- |
+| État « Ecarts d'inventaire », 3 700 articles | 1,10 Mo | ≈ 2,4 s | ≈ 1,5 s + 1,8 s | 93 pages, 3 700 articles |
+| Liste de comptage non triée, 4 000 lignes | 1,13 Mo | ≈ 2,3 s | ≈ 1,5 s + 1,9 s | 100 pages, 4 000 articles |
+
+Limites : 10 Mo, 200 pages, 250 000 morceaux de texte (≈ 280 pages d'un état DBS réel), 60 s de lecture. L'aperçu affiche toutes les lignes (rendu ≈ 0,1 s pour 4 000 lignes, défilement à 60 images/s) : pas de virtualisation nécessaire.
 
 Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`. Les constats de la liste non générée (contrôles de cohérence) sont formulés dans `lib/validation/controles.ts` et `lib/extraction/lireEcarts.ts`.
 

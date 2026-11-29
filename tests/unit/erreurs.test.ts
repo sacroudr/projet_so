@@ -4,7 +4,8 @@ import { ErreurLecture } from '@/lib/erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS, verifierFichier } from '@/lib/extraction/chargerPdf';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import type { ChargeurPdfjs, ModulePdfjs } from '@/lib/extraction/pdfjs';
-import { MESSAGES, type CodeMessage } from '@/lib/messages';
+import { OUTILS, ORDRE_OUTILS } from '@/lib/app/outils';
+import { MESSAGES, RENVOIS, type CodeMessage } from '@/lib/messages';
 import { chargerDonnees, chargerFixture } from './outils/fixtures';
 
 const encodeur = new TextEncoder();
@@ -168,5 +169,26 @@ describe('lireEcarts — état minimal sans tableau', () => {
       piedGauche: 'SOCIETE - 11 - SITE - UTILISATEUR',
       piedDroit: 'Dealer Business DBS 17 17.01n',
     });
+  });
+});
+
+describe('rédaction des messages (infinitif, sans « vous »)', () => {
+  /** Verbe conjugué à la 2e personne du pluriel (« Vérifiez », « Exportez-le »), ou « vous / votre / vos ». */
+  const DEUXIEME_PERSONNE = /\p{L}{2,}ez\b|\b(?:vous|votre|vos)\b/iu;
+  const textes = [...Object.values(MESSAGES), ...Object.values(RENVOIS)];
+
+  it.each(textes)('« %s »', (texte) => {
+    expect(texte).not.toMatch(DEUXIEME_PERSONNE);
+  });
+
+  it('chaque renvoi cite le libellé exact de l’onglet visé', () => {
+    for (const outil of ORDRE_OUTILS)
+      expect(RENVOIS[outil]).toContain(`« ${OUTILS[outil].libelle} »`);
+  });
+
+  it('libellés des onglets', () => {
+    expect(OUTILS.ecarts.libelle).toBe('Liste des écarts → Liste de comptage');
+    expect(OUTILS.triListe.libelle).toBe('Trier la liste des pièces non comptées');
+    expect(OUTILS.triListe.href).toBe('/tri-liste');
   });
 });

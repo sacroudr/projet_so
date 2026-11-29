@@ -65,7 +65,7 @@ function piedValeurEcarts(valeurCentimes: number | null) {
 const CONFIG: ConfigParcours<DonneesEcarts> = {
   traiter: traiterFichiers,
   depot: {
-    invite: 'Glissez-déposez ici l’état « Ecarts d’inventaire »',
+    invite: 'Glisser-déposer ici l’état « Ecarts d’inventaire »',
     libelleFichier: 'Fichier PDF « Ecarts d’inventaire »',
   },
   titreSucces: 'Liste de comptage prête',

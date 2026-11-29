@@ -58,7 +58,7 @@ function piedTotal(total: RangeeTotalListe | null) {
 const CONFIG: ConfigParcours<DonneesTri> = {
   traiter: traiterListeComptage,
   depot: {
-    invite: 'Glissez-déposez ici la « Liste de comptage »',
+    invite: 'Glisser-déposer ici la « Liste de comptage »',
     libelleFichier: 'Fichier PDF « Liste de comptage »',
   },
   titreSucces: 'Liste triée prête',

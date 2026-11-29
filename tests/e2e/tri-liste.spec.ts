@@ -1,5 +1,5 @@
 /**
- * Demande 2 — page « Trier une liste de comptage » : parcours complet sur la petite liste
+ * Demande 2 — page « Trier la liste des pièces non comptées » : parcours complet sur la petite liste
  * mélangée (2 pages, fabriquée à partir du modèle DBS), liste complète de 28 pages, dépôts
  * croisés (mauvais fichier sur chaque page, avec renvoi vers le bon onglet), ligne illisible,
  * aucun envoi réseau ; premier VRAI export non trié (SECLIN, colonne PMP, filtres vides, Total
@@ -184,7 +184,9 @@ test.describe('trier une liste de comptage', () => {
     await expect(page.getByRole('button', { name: /Télécharger/ })).toHaveCount(0);
     await capturer(page, 'tri-erreur', largeur(info));
 
-    await page.getByRole('link', { name: 'Aller à « Écarts → Liste de comptage »' }).click();
+    await page
+      .getByRole('link', { name: 'Aller à « Liste des écarts → Liste de comptage »' })
+      .click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId('zone-depot')).toBeVisible();
   });
@@ -197,7 +199,9 @@ test.describe('trier une liste de comptage', () => {
     const alerte = page.getByRole('alert').filter({ hasText: MESSAGES.pasEtatEcarts });
     await expect(alerte).toBeVisible();
     await expect(alerte).toContainText(RENVOIS.triListe);
-    await page.getByRole('link', { name: 'Aller à « Trier une liste de comptage »' }).click();
+    await page
+      .getByRole('link', { name: 'Aller à « Trier la liste des pièces non comptées »' })
+      .click();
     await expect(page).toHaveURL(/\/tri-liste$/);
     await deposerParBouton(page, 'liste_melangee_2p.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(

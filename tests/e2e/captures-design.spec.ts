@@ -60,7 +60,7 @@ test.describe('captures du design system', () => {
     expect(surveillance.erreursConsole, 'erreurs console').toEqual([]);
   });
 
-  test('page « Écarts → Liste de comptage »', async ({ page }) => {
+  test('page « Liste des écarts → Liste de comptage »', async ({ page }) => {
     test.setTimeout(120_000);
     await capturerScene(page, 'ecarts-accueil', async (p) => {
       await p.goto('/');
@@ -105,7 +105,7 @@ test.describe('captures du design system', () => {
     });
   });
 
-  test('page « Trier une liste de comptage »', async ({ page }) => {
+  test('page « Trier la liste des pièces non comptées »', async ({ page }) => {
     test.setTimeout(120_000);
     await capturerScene(page, 'tri-accueil', async (p) => {
       await p.goto('/tri-liste');

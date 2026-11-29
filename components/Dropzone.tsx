@@ -6,7 +6,7 @@ import { Icone } from './Icone';
 export interface DropzoneProps {
   /** Fichiers déposés ou choisis (le contrôle « un seul fichier » est fait par l'appelant). */
   onFichiers: (fichiers: File[]) => void;
-  /** Invite principale, ex. « Glissez-déposez ici l’état « Ecarts d’inventaire » ». */
+  /** Invite principale, ex. « Glisser-déposer ici l’état « Ecarts d’inventaire » ». */
   invite: string;
   /** Nom accessible du champ fichier, ex. « Fichier PDF « Ecarts d’inventaire » ». */
   libelleFichier: string;
@@ -102,7 +102,7 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
       </span>
       <div className="pointer-events-none flex flex-col gap-2">
         <p className="text-lg font-semibold text-fg">
-          {survol ? 'Relâchez pour déposer le fichier' : invite}
+          {survol ? 'Relâcher pour déposer le fichier' : invite}
         </p>
         <p className="text-sm text-fg-muted">
           Un seul fichier PDF exporté de Dealer Business, 10 Mo maximum.
