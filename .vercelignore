@@ -4,5 +4,9 @@ tests/
 test-results/
 playwright-report/
 scripts/mesures-modele.json
+# Scripts de développement (génération d'exemples, mesures) : ils importent des
+# fichiers de tests/ et n'ont pas leur place dans le build. Seul copier-worker.mjs
+# (postinstall / prebuild) est nécessaire.
+scripts/*.ts
 .env*
 !.env.example
