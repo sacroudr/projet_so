@@ -150,9 +150,9 @@ export const ENTETE = {
       graisse: 'grasse',
     },
   },
-  /** Le modèle affiche « Listing n° 1 » ; la liste générée laisse le numéro vide. */
+  /** Le modèle DBS affiche « Listing n° 1 » ; les listes générées impriment « Comptage n° » (décision du 29/11/2026). */
   listing: {
-    texte: 'Listing n°',
+    texte: 'Comptage n°',
     position: {
       x: MARGES.texteGauche,
       y: 743.11,

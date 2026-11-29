@@ -87,7 +87,7 @@ export interface ModelePage<L> {
   dateGeneration: string;
   /** « Inventaire du … » tel quel. */
   dateInventaire: string;
-  /** Texte complet « Listing n° … ». */
+  /** Texte complet « Comptage n° … ». */
   listing: string;
   /** Lignes du bloc des filtres (au plus FILTRES.lignes.length). */
   filtres: readonly string[];
@@ -485,9 +485,14 @@ export interface ContextePageListe {
   lignes: readonly LigneListe[];
   /** Rangée « Total valorisation » à imprimer sous les lignes (dernière page seulement). */
   totalValorisation?: RangeeTotalListe | null;
+  /**
+   * Texte complet de la ligne « Comptage n° … ». Par défaut texteListing(numeroListing) ;
+   * les fabriques de test l'imposent à « Listing n° … » pour imiter un export DBS.
+   */
+  texteListing?: string;
 }
 
-/** « Listing n° 1 », ou « Listing n° » si la liste d'entrée n'avait pas de numéro. */
+/** « Comptage n° 1 », ou « Comptage n° » si la liste d'entrée n'avait pas de numéro. */
 export function texteListing(numero: string): string {
   return numero === '' ? ENTETE.listing.texte : `${ENTETE.listing.texte} ${numero}`;
 }
@@ -521,7 +526,7 @@ export function dessinerPageListe(
       numeroPage: contexte.numeroPage,
       dateGeneration: contexte.dateGeneration,
       dateInventaire: contexte.entete.dateInventaire,
-      listing: texteListing(contexte.entete.numeroListing),
+      listing: contexte.texteListing ?? texteListing(contexte.entete.numeroListing),
       filtres: contexte.filtres,
       piedGauche: contexte.entete.piedGauche,
       piedDroit: contexte.entete.piedDroit,

@@ -129,7 +129,15 @@ export async function imprimerListeEntree(
     page.pushOperators(setCharacterSpacing(ESPACEMENT_CARACTERES_DBS));
     dessinerPageListe(
       page,
-      { numeroPage: index + 1, entete: modele.entete, dateGeneration, filtres, lignes: lignesPage },
+      {
+        numeroPage: index + 1,
+        entete: modele.entete,
+        dateGeneration,
+        filtres,
+        lignes: lignesPage,
+        // Entrée réaliste : l'export DBS imprime « Listing n° », pas « Comptage n° ».
+        texteListing: `Listing n° ${modele.entete.numeroListing}`.trim(),
+      },
       { normale, grasse },
       JEU_MODELE_DBS,
     );

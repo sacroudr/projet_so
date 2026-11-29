@@ -237,7 +237,7 @@ describe('génération de la liste triée', () => {
       expect(textes.join('\n')).not.toContain('Qté théo.');
       expect(textes).toContain('Tri par casier et référence Comptage');
       expect(textes).toContain(PIED_MODELE);
-      expect(textes.some((t) => t.startsWith('Listing n° 1 Page n° '))).toBe(true);
+      expect(textes.some((t) => t.startsWith('Comptage n° 1 Page n° '))).toBe(true);
       expect(textes[0]).toBe('Dealer Business DBS 1 Le 28/11/2026 à 14:30');
       expect(textes).toContain('Inventaire du 20/11/2026 à 17:14');
     }
@@ -277,7 +277,7 @@ describe('génération de la liste triée', () => {
     });
   });
 
-  it('pied droit repris s’il existe ; « Listing n° » vide si l’entrée n’a pas de numéro', async () => {
+  it('pied droit repris s’il existe ; « Comptage n° » vide si l’entrée n’a pas de numéro', async () => {
     const entete = {
       ...petite.entete,
       piedDroit: 'Dealer Business DBS 17 17.01n',
@@ -292,7 +292,7 @@ describe('génération de la liste triée', () => {
     const [page] = await chargerDonnees(octets);
     const textes = texteDePage(page as PageTexte);
     expect(textes).toContain(`${PIED_MODELE} Dealer Business DBS 17 17.01n`);
-    expect(textes).toContain('Listing n° Page n° 1');
+    expect(textes).toContain('Comptage n° Page n° 1');
   });
 });
 

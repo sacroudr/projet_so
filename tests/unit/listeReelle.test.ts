@@ -517,7 +517,7 @@ describe('liste triée produite à partir du vrai fichier', () => {
     nbPages = liste.nbPages;
   }, 30_000);
 
-  /** Lignes de texte de la sortie entre « Listing n° » et les intitulés (bloc des filtres). */
+  /** Lignes de texte de la sortie entre « Comptage n° » et les intitulés (bloc des filtres). */
   function filtresImprimes(page: PageTexte): string[] {
     const entete = repererEntete(page, PROFIL_SORTIE);
     if (entete === null) throw new Error('intitulés introuvables');
@@ -550,10 +550,10 @@ describe('liste triée produite à partir du vrai fichier', () => {
     }
   });
 
-  it('en-tête : « Listing n° 0 », filtres = seulement « Tri par casier et référence », pied SECLIN', () => {
+  it('en-tête : « Comptage n° 0 », filtres = seulement « Tri par casier et référence », pied SECLIN', () => {
     for (const page of sortie) {
       const textes = page.elements.map((e) => e.texte);
-      expect(textes).toContain('Listing n° 0');
+      expect(textes).toContain('Comptage n° 0');
       expect(textes).toContain('Inventaire du 14/09/2026 à 07:38');
       expect(textes).toContain(PIED_SECLIN);
       expect(filtresImprimes(page)).toEqual(['Tri par casier et référence']);

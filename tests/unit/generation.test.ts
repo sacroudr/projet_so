@@ -335,15 +335,15 @@ describe('génération — en-tête, cadres et pied de page', () => {
     });
   });
 
-  it('« Listing n° » sans numéro (RG-11)', () => {
+  it('« Comptage n° » sans numéro (RG-11)', () => {
     const page = pagesDe('exemple3')[0];
     if (page === undefined) throw new Error('page');
-    const listing = page.elements.filter((e) => e.texte.startsWith('Listing'));
-    expect(listing.map((e) => e.texte.trim())).toEqual(['Listing n°']);
+    const listing = page.elements.filter((e) => e.texte.startsWith('Comptage n°'));
+    expect(listing.map((e) => e.texte.trim())).toEqual(['Comptage n°']);
     const yListing = listing[0]?.y ?? 0;
     // Rien d'autre sur la ligne, à gauche de « Page n° ».
     const memeLigne = page.elements.filter((e) => Math.abs(e.y - yListing) < TOLERANCE_Y);
-    expect(memeLigne.map((e) => e.texte.trim()).sort()).toEqual(['Listing n°', 'Page n° 1']);
+    expect(memeLigne.map((e) => e.texte.trim()).sort()).toEqual(['Comptage n°', 'Page n° 1']);
   });
 
   it('date de génération : « Le jj/mm/aaaa à hh:mm », heure locale', () => {

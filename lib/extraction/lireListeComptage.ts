@@ -62,7 +62,8 @@ const COLONNES_TEXTE: readonly NomColonne[] = [
   'designation',
   'casier',
 ];
-const MOTIF_LISTING = /^Listing\s+n°\s*(.*)$/i;
+/** « Listing n° … » (export DBS) ou « Comptage n° … » (listes générées par l’outil, depuis le 29/11/2026). */
+const MOTIF_LISTING = /^(?:Listing|Comptage)\s+n°\s*(.*)$/i;
 /**
  * Pas d'une rangée DBS : 5 mm (14,17 pt). En mode dégradé, une dernière bande séparée de la
  * précédente par plus d'un pas et demi est le pied de page, pas une rangée du tableau.

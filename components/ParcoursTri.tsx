@@ -73,7 +73,11 @@ const CONFIG: ConfigParcours<DonneesTri> = {
       { terme: 'Site', valeur: recapitulatif.site, testId: 'site' },
     ];
     if (recapitulatif.numeroListing !== '') {
-      details.push({ terme: 'Listing n°', valeur: recapitulatif.numeroListing, testId: 'listing' });
+      details.push({
+        terme: 'Comptage n°',
+        valeur: recapitulatif.numeroListing,
+        testId: 'listing',
+      });
     }
     if (recapitulatif.totalValorisation !== null) {
       details.push({

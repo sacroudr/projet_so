@@ -96,7 +96,7 @@ test.describe('trier une liste de comptage', () => {
     await expect(page.getByTestId('recapitulatif')).toHaveCount(0);
   });
 
-  test('vrai export DBS non trié (SECLIN) : PMP, Listing n° 0, Total valorisation, 75 articles triés', async ({
+  test('vrai export DBS non trié (SECLIN) : PMP, Comptage n° 0, Total valorisation, 75 articles triés', async ({
     page,
   }, info) => {
     await deposerParGlisser(page, 'liste_reelle_non_triee.pdf');
@@ -150,7 +150,7 @@ test.describe('trier une liste de comptage', () => {
       expect(textes).toContain('PMP');
       expect(textes).not.toContain('PA');
       expect(textes).not.toContain('Qté théo.');
-      expect(textes).toContain('Listing n° 0');
+      expect(textes).toContain('Comptage n° 0');
       expect(textes).toContain('Tri par casier et référence');
       expect(textes).toContain('JACQUELINE SAS - 11 - SECLIN - ALEXANDRE JULIENNE');
     }
