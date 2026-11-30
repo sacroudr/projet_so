@@ -4,14 +4,7 @@ import { ErreurLecture } from '@/lib/erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS, verifierFichier } from '@/lib/extraction/chargerPdf';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import type { ChargeurPdfjs, ModulePdfjs } from '@/lib/extraction/pdfjs';
-import {
-  OUTILS,
-  ORDRE_OUTILS,
-  decouperLibelle,
-  intituleEtape,
-  numeroEtape,
-  outilsPour,
-} from '@/lib/app/outils';
+import { OUTILS, ORDRE_OUTILS, intituleEtape, numeroEtape, outilsPour } from '@/lib/app/outils';
 import { MESSAGES, RENVOIS, type CodeMessage } from '@/lib/messages';
 import { chargerDonnees, chargerFixture } from './outils/fixtures';
 
@@ -221,17 +214,5 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
       'Tri par casier',
       'Écarts N°2',
     ]);
-  });
-
-  it('navbar étroite : chaque libellé sur deux lignes, coupé après « → » ou au plus équilibré', () => {
-    expect(ORDRE_OUTILS.map((outil) => decouperLibelle(OUTILS[outil].libelle))).toEqual([
-      ['Liste des écarts →', 'Liste de comptage N°2'],
-      ['Trier la liste des', 'pièces non comptées'],
-      ['Liste des écarts N°2 →', 'Liste de comptage N°3'],
-    ]);
-    for (const outil of ORDRE_OUTILS) {
-      expect(decouperLibelle(OUTILS[outil].libelle).join(' ')).toBe(OUTILS[outil].libelle);
-    }
-    expect(decouperLibelle('Outil')).toEqual(['Outil', '']);
   });
 });

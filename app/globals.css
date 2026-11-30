@@ -35,7 +35,7 @@
   --halo-accent: rgb(104 200 177 / 0.05);
   /* §7 Hauteur de la barre de navigation collante (h-16 + bordure basse 1 px) : l'en-tête collant
    * de l'aperçu se pose juste dessous quand la page entière défile. */
-  --hauteur-navbar: 4.0625rem;
+  --hauteur-navbar: 6.625rem; /* 56 px (logo) + 1 + 48 px (étapes) + 1 */
 }
 
 /*

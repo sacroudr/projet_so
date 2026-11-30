@@ -45,7 +45,8 @@ test.describe('barre de navigation', () => {
     await page.goto('/');
     // Liste ordonnée de 3 étapes ; noms accessibles « Étape N : <libellé> », dans l'ordre.
     await expect(navigation(page).getByRole('list')).toHaveCount(1);
-    expect(await navigation(page).locator('ol > li').count()).toBe(3);
+    // Les traits entre étapes sont des <li aria-hidden> : seules les étapes comptent.
+    expect(await navigation(page).locator('ol > li:not([aria-hidden])').count()).toBe(3);
     const liens = navigation(page).getByRole('link');
     await expect(liens).toHaveCount(3);
     for (const [i, onglet] of ONGLETS.entries()) {
@@ -96,21 +97,11 @@ test.describe('barre de navigation', () => {
     await verifierActif(page, ECARTS);
   });
 
-  test('libellés longs : jamais tronqués ni superposés, 2 lignes sous 2560 px, 1 au-delà, de 1024 px à 4K', async ({
+  test('libellés longs : chaque titre sur une seule ligne, jamais tronqué ni superposé, de 1024 px à 4K', async ({
     page,
   }) => {
-    const LARGEURS: readonly [number, number][] = [
-      [1024, 2],
-      [1280, 2],
-      [1440, 2],
-      [1535, 2],
-      [1536, 2],
-      [1920, 2],
-      [2559, 2],
-      [2560, 1],
-      [3840, 1],
-    ];
-    for (const [largeur, lignesAttendues] of LARGEURS) {
+    const LARGEURS = [1024, 1100, 1280, 1366, 1440, 1536, 1920, 2560, 3840] as const;
+    for (const largeur of LARGEURS) {
       await page.setViewportSize({ width: largeur, height: 800 });
       await page.goto('/ecarts-n2');
       const mesure = await page.evaluate(() => {
@@ -162,24 +153,21 @@ test.describe('barre de navigation', () => {
           tronques: liens.filter(tronque).length,
           // Chevauchement : chaque onglet commence après la fin du précédent.
           chevauchements: boites.slice(1).filter((b, i) => b.left < (boites[i]?.right ?? 0)).length,
-          gaucheNav: Math.min(...boites.map((b) => b.left)),
-          droiteNomApplication: nom?.getBoundingClientRect().right ?? 0,
+          hautNav: Math.min(...boites.map((b) => b.top)),
+          basNomApplication: nom?.getBoundingClientRect().bottom ?? 0,
           droite: Math.max(...boites.map((b) => b.right)),
           largeurPage: document.documentElement.scrollWidth,
         };
       });
-      expect(mesure.lignesParLien, `${largeur} px`).toEqual([
-        lignesAttendues,
-        lignesAttendues,
-        lignesAttendues,
-      ]);
+      expect(mesure.lignesParLien, `${largeur} px`).toEqual([1, 1, 1]);
       expect(mesure.tronques, `${largeur} px`).toBe(0);
       expect(mesure.pastilles, `${largeur} px : pastilles`).toEqual([true, true, true]);
       expect(mesure.connecteurs, `${largeur} px : connecteurs`).toEqual([true, true]);
-      // La barre garde sa hauteur fixe (65 px, --hauteur-navbar) même sur deux lignes.
-      expect(Math.round(mesure.hauteurBarre), `${largeur} px : hauteur`).toBe(65);
+      // Hauteur fixe de la barre (--hauteur-navbar) : rangée logo 56 px + rangée des étapes 48 px + bordures.
+      expect(Math.round(mesure.hauteurBarre), `${largeur} px : hauteur`).toBe(106);
       expect(mesure.chevauchements, `${largeur} px`).toBe(0);
-      expect(mesure.gaucheNav, `${largeur} px`).toBeGreaterThan(mesure.droiteNomApplication);
+      // Les étapes ont leur propre rangée, sous le logo et le nom de l'application.
+      expect(mesure.hautNav, `${largeur} px`).toBeGreaterThan(mesure.basNomApplication);
       expect(mesure.droite).toBeLessThanOrEqual(largeur);
       expect(mesure.largeurPage).toBe(largeur);
     }

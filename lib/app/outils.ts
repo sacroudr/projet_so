@@ -84,34 +84,3 @@ export const NOM_APPLICATION = 'Outils inventaire';
 
 /** Identifiant de la zone principale de chaque page, cible du lien d'évitement « Aller au contenu ». */
 export const ID_CONTENU = 'contenu';
-
-/** Séparateur des libellés « source → résultat » : coupure préférée d'un libellé sur deux lignes. */
-const FLECHE = ' → ';
-
-/**
- * Découpe un libellé d'onglet en deux lignes (navbar étroite) : juste après « → » s'il y en a
- * une (« Liste des écarts → » / « Liste de comptage »), sinon entre deux mots, là où la plus
- * longue des deux lignes est la plus courte. Les deux lignes rejointes par une espace
- * redonnent le libellé ; un libellé d'un seul mot reste entier (seconde ligne vide).
- */
-export function decouperLibelle(libelle: string): [string, string] {
-  const fleche = libelle.indexOf(FLECHE);
-  if (fleche >= 0) {
-    return [libelle.slice(0, fleche + FLECHE.length - 1), libelle.slice(fleche + FLECHE.length)];
-  }
-  const mots = libelle.split(' ');
-  let meilleure: [string, string] = [libelle, ''];
-  let plusLongue = Number.POSITIVE_INFINITY;
-  for (let coupure = 1; coupure < mots.length; coupure++) {
-    const lignes: [string, string] = [
-      mots.slice(0, coupure).join(' '),
-      mots.slice(coupure).join(' '),
-    ];
-    const longueur = Math.max(lignes[0].length, lignes[1].length);
-    if (longueur < plusLongue) {
-      plusLongue = longueur;
-      meilleure = lignes;
-    }
-  }
-  return meilleure;
-}
