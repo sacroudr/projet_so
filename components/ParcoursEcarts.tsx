@@ -17,14 +17,13 @@ type DonneesEcarts = Omit<
   'statut' | 'avertissements'
 >;
 
-/** Colonnes du PDF (RG-04) ; Comptag (vide, complétée au stylo) est omise. */
+/** Colonnes du PDF (RG-04, sans Qté compt) ; Comptag (vide, complétée au stylo) est omise. */
 const COLONNES: readonly ColonneApercu<LigneComptage>[] = [
   { intitule: 'Fournis.', valeur: (l) => l.fournisseur },
   { intitule: 'Constr.', valeur: (l) => l.constructeur, secondaire: true },
   { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
   { intitule: 'Désignation', valeur: (l) => l.designation },
   { intitule: 'Casier', valeur: (l) => l.casier },
-  { intitule: 'Qté compt', valeur: (l) => formaterCentimes(l.qteComptCentiemes), numerique: true },
   { intitule: 'PMP', valeur: (l) => formaterCentimes(l.pmpCentimes), numerique: true },
 ];
 /** Le libellé « Valeur des écarts » commence sous cette colonne (comme sur la liste imprimée). */

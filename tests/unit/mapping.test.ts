@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versLigneComptage } from '@/lib/domain/mapping';
+import { versLigneComptage, versLigneComptageN3 } from '@/lib/domain/mapping';
 import type { LigneEcart } from '@/lib/domain/types';
 
 const ligneEcart: LigneEcart = {
@@ -21,14 +21,13 @@ const ligneEcart: LigneEcart = {
 };
 
 describe('versLigneComptage', () => {
-  it('reprend fournisseur, constructeur, référence, désignation ; casier = localisation ; Qté compt ; PMP', () => {
+  it('reprend fournisseur, constructeur, référence, désignation ; casier = localisation ; PMP', () => {
     expect(versLigneComptage(ligneEcart)).toEqual({
       fournisseur: 'SUNROADEQUIP',
       constructeur: 'ACCESTORE',
       reference: '330058',
       designation: 'LYRE HAUTE PRESSION 70 CM',
       casier: 'A02B00',
-      qteComptCentiemes: 300,
       pmpCentimes: 1060,
     });
   });
@@ -58,21 +57,31 @@ describe('versLigneComptage', () => {
     expect(resultat.pmpCentimes).toBe(0);
   });
 
-  it('porte la seule Qté compt (Qté théo., Qté stock et Ecart non repris ; Comptag vide, RG-07)', () => {
+  it('ne porte plus Qté compt (décision du 30/11/2026) ; ni Qté théo., Qté stock, Ecart ; Comptag vide', () => {
     expect(Object.keys(versLigneComptage(ligneEcart)).sort()).toEqual([
       'casier',
       'constructeur',
       'designation',
       'fournisseur',
       'pmpCentimes',
-      'qteComptCentiemes',
       'reference',
     ]);
+    expect(versLigneComptage(ligneEcart)).not.toHaveProperty('qteComptCentiemes');
+  });
+});
+
+describe('versLigneComptageN3', () => {
+  it('ligne de la demande 1 + Qté compt et Mont. Ecart (la N°3 garde Qté compt)', () => {
+    expect(versLigneComptageN3(ligneEcart)).toEqual({
+      ...versLigneComptage(ligneEcart),
+      qteComptCentiemes: 300,
+      montantEcartCentimes: -1060,
+    });
   });
 
   it('Qté compt reprise telle quelle : décimale, négative, nulle', () => {
     for (const qte of [298, -100, 0, 123400]) {
-      expect(versLigneComptage({ ...ligneEcart, qteComptCentiemes: qte }).qteComptCentiemes).toBe(
+      expect(versLigneComptageN3({ ...ligneEcart, qteComptCentiemes: qte }).qteComptCentiemes).toBe(
         qte,
       );
     }

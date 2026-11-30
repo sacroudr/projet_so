@@ -9,7 +9,6 @@ function ligne(casier: string, reference: string, fournisseur = 'F'): LigneCompt
     reference,
     designation: 'D',
     casier,
-    qteComptCentiemes: 0,
     pmpCentimes: 0,
   };
 }

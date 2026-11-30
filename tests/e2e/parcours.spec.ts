@@ -65,7 +65,9 @@ test.describe('parcours complet', () => {
     await expect(page.getByTestId('site')).toHaveText("CAMPING CAR DE L'ODON");
     await expect(page.getByTestId('valeur-ecarts')).toHaveText('42,32');
     const apercu = page.getByRole('region', { name: 'Aperçu de la liste de comptage' });
-    await expect(apercu.getByRole('columnheader', { name: 'Qté compt' })).toBeVisible();
+    // Qté compt retirée de l'onglet 1 (décision du 30/11/2026) : … Casier · PMP.
+    await expect(apercu.getByRole('columnheader', { name: 'Qté compt' })).toHaveCount(0);
+    await expect(apercu.getByRole('columnheader', { name: 'PMP' })).toBeVisible();
     await expect(apercu.getByTestId('apercu-valeur-ecarts')).toHaveText(
       /Valeur des écarts\s*42,32/,
     );
@@ -74,11 +76,14 @@ test.describe('parcours complet', () => {
     await expect(apercu.locator('tbody tr').nth(0)).toContainText('55560000');
     await expect(apercu.locator('tbody tr').nth(5)).toContainText('A02A00');
     const ligne330058 = apercu.locator('tbody tr').filter({ hasText: '330058' });
-    await expect(ligne330058).toContainText('10,60');
-    await expect(ligne330058.locator('td').nth(6)).toHaveText('3,00');
+    // N° · Fournis. · Constr. · Référence · Désignation · Casier · PMP : 7 cellules.
+    await expect(ligne330058.locator('td')).toHaveCount(7);
+    await expect(ligne330058.locator('td').nth(5)).toHaveText('A02B00');
+    await expect(ligne330058.locator('td').nth(6)).toHaveText('10,60');
+    await expect(ligne330058).not.toContainText('3,00'); // sa Qté compt, plus affichée
     await expect(
       apercu.locator('tbody tr').filter({ hasText: 'A0007796' }).locator('td').nth(6),
-    ).toHaveText('14,00');
+    ).toHaveText('8,31');
 
     const telechargement3 = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage' }).click();

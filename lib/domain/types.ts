@@ -51,16 +51,18 @@ export interface LigneComptage {
   designation: string;
   /** = Localisation de l'état d'écarts. */
   casier: string;
-  /** = Qté compt de l'état d'écarts, en centièmes (colonne « Qté compt », RG-07). */
-  qteComptCentiemes: number;
   pmpCentimes: number;
 }
 
 /**
- * Ligne de la liste de comptage N°3 (demande 3, D3-07) : celle de la demande 1, plus le
- * Mont. Ecart de l'état (imprimé à la place du PMP) ; null quand DBS laisse la cellule vide.
+ * Ligne de la liste de comptage N°3 (demande 3, D3-07) : celle de la demande 1, plus la
+ * Qté compt de l'état (colonne « Qté compt », que la demande 1 n'imprime plus depuis le
+ * 30/11/2026) et le Mont. Ecart (imprimé à la place du PMP) ; null quand DBS laisse la
+ * cellule vide.
  */
 export interface LigneComptageN3 extends LigneComptage {
+  /** = Qté compt de l'état d'écarts, en centièmes. */
+  qteComptCentiemes: number;
   montantEcartCentimes: number | null;
 }
 

@@ -22,7 +22,7 @@ const TOLERANCE = 0.05;
 const largeurTableau = TABLEAU.xDroite - TABLEAU.xGauche;
 
 describe('gabarit — cohérence géométrique', () => {
-  it('8 colonnes dans l’ordre RG-04, la dernière intitulée « PMP »', () => {
+  it('grille DBS à 8 colonnes (base de la N°3 et du modèle), la dernière intitulée « PMP »', () => {
     expect(COLONNES.map((c) => c.intitule)).toEqual([
       'Fournis.',
       'Constr.',

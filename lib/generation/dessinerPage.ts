@@ -253,8 +253,8 @@ function dessinerIntitules(page: PDFPage, jeu: JeuColonnes, polices: PolicesDess
 }
 
 /**
- * Texte d'une cellule (RG-07) : Qté compt remplie au format DBS (« 14,00 », « -1,00 »,
- * « 0,00 », jamais vide) ; Comptag reste vide, complété au stylo.
+ * Texte d'une cellule de la demande 1 (RG-07) : Comptag reste vide, complété au stylo ;
+ * PMP au format DBS (« 1 374,80 »). Qté compt n'y figure plus (décision du 30/11/2026).
  */
 function texteCelluleEcarts(ligne: LigneComptage, cle: CleColonne): string {
   switch (cle) {
@@ -268,13 +268,11 @@ function texteCelluleEcarts(ligne: LigneComptage, cle: CleColonne): string {
       return ligne.designation;
     case 'casier':
       return ligne.casier;
-    case 'qteCompt':
-      // Centièmes de quantité : même format que les centimes (2 décimales, milliers espacés).
-      return formaterCentimes(ligne.qteComptCentiemes);
     case 'comptage':
       return '';
     case 'pmp':
       return formaterCentimes(ligne.pmpCentimes);
+    case 'qteCompt':
     case 'qteTheo':
     case 'pa':
     case 'montantEcart':
@@ -283,14 +281,24 @@ function texteCelluleEcarts(ligne: LigneComptage, cle: CleColonne): string {
 }
 
 /**
- * Texte d'une cellule de la liste N°3 (D3-07, D3-08) : comme la demande 1, avec le Mont. Ecart
- * au format DBS (« -133,00 ») ; cellule vide quand il est vide dans DBS (D3-06).
+ * Texte d'une cellule de la liste N°3 (D3-07, D3-08) : comme la demande 1, avec la Qté compt
+ * remplie au format DBS (« 14,00 », « -1,00 », « 0,00 », jamais vide) et le Mont. Ecart
+ * (« -133,00 ») ; cellule vide quand il est vide dans DBS (D3-06).
  */
 function texteCelluleN3(ligne: LigneComptageN3, cle: CleColonne): string {
-  if (cle === 'montantEcart') {
-    return ligne.montantEcartCentimes === null ? '' : formaterCentimes(ligne.montantEcartCentimes);
+  switch (cle) {
+    case 'qteCompt':
+      // Centièmes de quantité : même format que les centimes (2 décimales, milliers espacés).
+      return formaterCentimes(ligne.qteComptCentiemes);
+    case 'montantEcart':
+      return ligne.montantEcartCentimes === null
+        ? ''
+        : formaterCentimes(ligne.montantEcartCentimes);
+    case 'pmp':
+      return ''; // PMP absent de JEU_N3
+    default:
+      return texteCelluleEcarts(ligne, cle);
   }
-  return cle === 'pmp' ? '' : texteCelluleEcarts(ligne, cle); // PMP absent de JEU_N3
 }
 
 /**

@@ -114,7 +114,7 @@ describe('gabarit de la liste triée (D2-04)', () => {
     for (const cle of ['fournisseur', 'constructeur', 'reference', 'comptage'] as const) {
       expect(tri.get(cle)).toEqual(d1.get(cle));
     }
-    // PA = bornes et fin de texte du PMP de la demande 1 (dernière colonne du modèle).
+    // PA = bornes et fin de texte du PMP de la grille DBS (dernière colonne du modèle).
     expect(tri.get('pa')).toMatchObject({
       xGauche: d1.get('pmp')?.xGauche,
       xDroite: d1.get('pmp')?.xDroite,
@@ -132,7 +132,7 @@ describe('gabarit de la liste triée (D2-04)', () => {
     );
   });
 
-  it('JEU_MODELE_DBS reproduit le modèle : 8 colonnes, Qté théo. et PA, grille de la demande 1', () => {
+  it('JEU_MODELE_DBS reproduit le modèle : 8 colonnes, Qté théo. et PA, grille DBS à 8 colonnes', () => {
     expect(JEU_MODELE_DBS.bornes).toBe(BORNES_COLONNES);
     expect(JEU_MODELE_DBS.colonnes.map((c) => c.intitule)).toEqual([
       'Fournis.',

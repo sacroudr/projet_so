@@ -85,8 +85,9 @@ describe('traiterFichiers', () => {
     ]);
     expect(resultat.lignes[5]?.casier).toBe('A02A00');
     expect(resultat.lignes.at(-1)).toMatchObject({ reference: 'A0007713', casier: 'Z17' });
-    expect(resultat.lignes.find((l) => l.reference === '330058')?.qteComptCentiemes).toBe(300);
-    expect(resultat.lignes.find((l) => l.reference === 'A0007796')?.qteComptCentiemes).toBe(1400);
+    expect(resultat.lignes.find((l) => l.reference === '330058')?.pmpCentimes).toBe(1060);
+    // Qté compt n'est plus portée par la liste de l'onglet 1 (décision du 30/11/2026).
+    resultat.lignes.forEach((l) => expect(l).not.toHaveProperty('qteComptCentiemes'));
     expect(progression).toEqual([[1, 1]]);
   }, 30_000);
 

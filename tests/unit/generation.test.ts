@@ -18,10 +18,11 @@ import {
   preparerPolice,
 } from '@/lib/generation/dessinerPage';
 import {
-  COLONNES,
   ENTETE,
   FILTRES,
   CADRE_COMPTAGE_SIGNATURE,
+  JEU_ECARTS,
+  JEU_TRI,
   PAGE,
   TABLEAU,
   VALEUR_ECARTS,
@@ -61,7 +62,6 @@ function ligne(numero: number, surcharge: Partial<LigneComptage> = {}): LigneCom
     reference: `REF${numero.toString().padStart(4, '0')}`,
     designation: `ARTICLE ${numero}`,
     casier: 'A01',
-    qteComptCentiemes: 100 * numero,
     pmpCentimes: 100 * numero,
     ...surcharge,
   };
@@ -91,7 +91,7 @@ const yTexteLigne = (index: number): number =>
   PAGE.hauteur - (yBasLigne(index) + TABLEAU.lignes.decalageTexte);
 
 function dansColonne(element: ElementTexte, cle: CleColonne): boolean {
-  const colonne = COLONNES.find((c) => c.cle === cle);
+  const colonne = JEU_ECARTS.colonnes.find((c) => c.cle === cle);
   if (colonne === undefined) throw new Error(cle);
   const milieu = element.x + element.largeur / 2;
   return milieu > colonne.xGauche && milieu < colonne.xDroite;
@@ -223,7 +223,8 @@ describe('génération — Valeur des écarts', () => {
     const t = textes(derniere);
     expect(t).toContain('Page n° 7');
     expect(t).toContain('LISTE DE COMPTAGE');
-    expect(t).toContain('Qté compt');
+    expect(t).toContain('PMP');
+    expect(t).not.toContain('Qté compt');
     expect(montantValeurEcarts(derniere, 0)).toBe('-4 128,53');
   });
 
@@ -352,7 +353,7 @@ describe('génération — en-tête, cadres et pied de page', () => {
 });
 
 describe('génération — tableau', () => {
-  it('intitulés : Fournis. | Constr. | Référence | Désignation | Casier | Qté compt | Comptag | PMP', () => {
+  it('intitulés : Fournis. | Constr. | Référence | Désignation | Casier | Comptag | PMP, sans Qté compt', () => {
     for (const page of pagesDe('exemple1')) {
       const yIntitules = PAGE.hauteur - TABLEAU.enTete.yTexte;
       const intitules = page.elements
@@ -365,10 +366,10 @@ describe('génération — tableau', () => {
         'Référence',
         'Désignation',
         'Casier',
-        'Qté compt',
         'Comptag',
         'PMP',
       ]);
+      expect(textes(page)).not.toContain('Qté compt');
       expect(textes(page)).not.toContain('PA');
       expect(textes(page)).not.toContain('Qté théo.');
     }
@@ -391,46 +392,55 @@ describe('génération — tableau', () => {
     }
   });
 
-  it('Qté compt remplie sur chaque rangée, format DBS (exemple 3 : 330058 → 3,00, A0007796 → 14,00)', () => {
+  it('grille de la liste triée (décision du 30/11/2026) : Désignation 68 mm, Casier décalé, PMP', () => {
+    const enMm = (points: number) => Math.round((points * 25.4) / 72);
+    expect(JEU_ECARTS.bornes).toBe(JEU_TRI.bornes);
+    expect(JEU_ECARTS.bornes.map(enMm)).toEqual([10, 26, 42, 75, 143, 169, 184, 200]);
+    expect(JEU_ECARTS.colonnes.map((c) => c.cle)).toEqual([
+      'fournisseur',
+      'constructeur',
+      'reference',
+      'designation',
+      'casier',
+      'comptage',
+      'pmp',
+    ]);
+    const largeurMm = (cle: CleColonne) =>
+      enMm(JEU_ECARTS.colonnes.find((c) => c.cle === cle)?.largeur ?? 0);
+    expect(largeurMm('designation')).toBe(68);
+    expect(largeurMm('casier')).toBe(26);
+    expect(largeurMm('comptage')).toBe(15);
+    expect(largeurMm('pmp')).toBe(16);
+    // Mêmes colonnes que la liste triée, la dernière (PA) devenant le PMP de l'état d'écarts.
+    JEU_ECARTS.colonnes.forEach((c, i) => {
+      const tri = JEU_TRI.colonnes[i];
+      expect({ ...c, cle: tri?.cle, intitule: tri?.intitule }).toEqual(tri);
+    });
+    expect(JEU_ECARTS.colonnes.at(-1)?.intitule).toBe('PMP');
+    // « Valeur des écarts » suit Casier : de son bord gauche (143 mm) au bord droit.
+    expect(enMm(VALEUR_ECARTS.xGauche)).toBe(143);
+    expect(VALEUR_ECARTS.xMontant).toBe(JEU_ECARTS.colonnes.at(-1)?.xTexte);
+  });
+
+  it('Qté compt absente (exemple 3) : rien d’imprimé entre Casier et PMP, Désignation élargie', () => {
     const page = pagesDe('exemple3')[0];
     if (page === undefined) throw new Error('page');
     const lecture = lectures.exemple3;
     if (lecture === undefined) throw new Error('exemple3');
     const triees = trierLignes(lecture.lignes.map(versLigneComptage));
-    const qte = (reference: string): string =>
-      cellule(
-        page,
-        triees.findIndex((l) => l.reference === reference),
-        'qteCompt',
-      );
-    expect(qte('330058')).toBe('3,00');
-    expect(qte('A0007796')).toBe('14,00');
-    triees.forEach((l, i) => expect(cellule(page, i, 'qteCompt')).toMatch(/^-?[\d ]+,\d{2}$/));
-  });
-
-  it('Qté compt : décimales, négatifs, zéro et milliers, alignée à droite', async () => {
-    const pages = await chargerDonnees(
-      await generer([
-        ligne(1, { qteComptCentiemes: 298 }),
-        ligne(2, { qteComptCentiemes: -100 }),
-        ligne(3, { qteComptCentiemes: 0 }),
-        ligne(4, { qteComptCentiemes: 123400 }),
-      ]),
-    );
-    const page = pages[0];
-    if (page === undefined) throw new Error('page');
-    expect([0, 1, 2, 3].map((i) => cellule(page, i, 'qteCompt'))).toEqual([
-      '2,98',
-      '-1,00',
-      '0,00',
-      '1 234,00',
-    ]);
-    const colonne = COLONNES.find((c) => c.cle === 'qteCompt');
-    const fins = page.elements
-      .filter((e) => dansColonne(e, 'qteCompt') && /,\d{2}$/.test(e.texte))
-      .map((e) => e.x + e.largeur);
-    expect(fins).toHaveLength(4);
-    for (const fin of fins) expect(fin).toBeCloseTo(colonne?.xTexte ?? 0, 0);
+    triees.forEach((l) => expect(l).not.toHaveProperty('qteComptCentiemes'));
+    const index = triees.findIndex((l) => l.reference === '330058');
+    // 330058 : Qté compt 3,00 dans l'état d'écarts, plus imprimée ; PMP 10,60 seul montant.
+    expect(cellule(page, index, 'designation')).toBe('LYRE HAUTE PRESSION 70 CM');
+    expect(cellule(page, index, 'casier')).toBe('A02B00');
+    expect(cellule(page, index, 'comptage')).toBe('');
+    expect(cellule(page, index, 'pmp')).toBe('10,60');
+    const y = yTexteLigne(index);
+    const montants = page.elements
+      .filter((e) => Math.abs(e.y - y) < TOLERANCE_Y && /,\d{2}$/.test(e.texte))
+      .map((e) => e.texte.trim());
+    expect(montants).toEqual(['10,60']);
+    expect(montants).not.toContain('3,00');
   });
 
   it('exemple 3 : 5 articles sans casier en tête, puis A02A00…, dernier A0007713 (RG-09)', () => {
@@ -466,7 +476,7 @@ describe('génération — tableau', () => {
       '1 234 567,89',
       '0,05',
     ]);
-    const pmp = COLONNES.find((c) => c.cle === 'pmp');
+    const pmp = JEU_ECARTS.colonnes.find((c) => c.cle === 'pmp');
     const finsDeTexte = page.elements
       .filter((e) => dansColonne(e, 'pmp') && /^[\d ]+,\d{2}$/.test(e.texte))
       .map((e) => e.x + e.largeur);

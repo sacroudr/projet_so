@@ -86,7 +86,6 @@ function listeAleatoire(graine: number, taille?: number): LigneComptage[] {
     reference: choisir(alea, REFERENCES),
     designation: String(i),
     casier: choisir(alea, CASIERS),
-    qteComptCentiemes: 0,
     pmpCentimes: Math.floor(alea() * 100000) - 50000,
   }));
 }
@@ -218,7 +217,6 @@ describe('trierLignes — volumes', () => {
       reference,
       designation: reference,
       casier,
-      qteComptCentiemes: 0,
       pmpCentimes: 0,
     });
     expect(trierLignes([l('', 'B'), l('  ', 'A')]).map((x) => x.reference)).toEqual(['A', 'B']);
@@ -295,7 +293,6 @@ describe('pagination — PDF généré aux bornes 0, 39 et 400', () => {
     reference: `REF${i.toString().padStart(4, '0')}`,
     designation: `ARTICLE ${i}`,
     casier: 'A01',
-    qteComptCentiemes: i,
     pmpCentimes: i,
   });
 

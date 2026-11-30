@@ -364,9 +364,10 @@ function colonneDroite(
 }
 
 /**
- * Les 8 colonnes, dans l'ordre (RG-04). La dernière s'intitule « PMP » (RG-08), pas « PA ».
- * La 6e, « Qté théo. » dans le modèle, devient « Qté compt » (remplie, décision du 28/11/2026)
- * à la même position, même largeur et même alignement à droite.
+ * Grille DBS à 8 colonnes (celle du modèle), base de la liste N°3 (JEU_N3) et du modèle DBS
+ * (JEU_MODELE_DBS). La 6e, « Qté théo. » dans le modèle, y est « Qté compt » (alignée à
+ * droite) ; la dernière s'intitule « PMP » (RG-08), pas « PA ». La demande 1 n'imprime plus
+ * Qté compt (décision du 30/11/2026) : elle utilise JEU_ECARTS, sur la grille de JEU_TRI.
  */
 export const COLONNES: readonly Colonne[] = [
   colonneGauche(0, 'fournisseur', 'Fournis.', 31.23, LARGEUR_UTILE_16_MM),
@@ -384,9 +385,6 @@ export interface JeuColonnes {
   bornes: readonly number[];
   colonnes: readonly Colonne[];
 }
-
-/** Demande 1 : liste des articles en écart (Qté compt remplie, PMP). */
-export const JEU_ECARTS: JeuColonnes = { bornes: BORNES_COLONNES, colonnes: COLONNES };
 
 /** Début du texte Casier mesuré dans le modèle (365,43 pt), relatif à sa borne gauche (128 mm). */
 const DECALAGE_TEXTE_CASIER = 365.43 - mm(128);
@@ -444,8 +442,22 @@ export const JEU_TRI: JeuColonnes = {
 };
 
 /**
- * Demande 3 (D3-07) : même grille et mêmes colonnes que la demande 1, la dernière (« PMP »)
- * devenant « Mont. Ecart » à la même position, même largeur et même alignement à droite.
+ * Demande 1 (RG-04, décision du 30/11/2026) : liste des articles en écart SANS « Qté compt ».
+ * Même principe que la liste triée de la demande 2 (sans Qté théo.) : on réutilise sa grille
+ * (10 | 26 | 42 | 75 | 143 | 169 | 184 | 200 mm : Désignation 53 → 68 mm, Casier décalé,
+ * Comptag et prix à leurs bornes), la dernière colonne étant le « PMP » de l'état d'écarts.
+ */
+export const JEU_ECARTS: JeuColonnes = {
+  bornes: JEU_TRI.bornes,
+  colonnes: JEU_TRI.colonnes.map((colonne) =>
+    colonne.cle === 'pa' ? { ...colonne, cle: 'pmp', intitule: 'PMP' } : colonne,
+  ),
+};
+
+/**
+ * Demande 3 (D3-07) : grille DBS à 8 colonnes (COLONNES, Qté compt comprise — la demande 1
+ * l'a retirée le 30/11/2026, pas la N°3), la dernière (« PMP ») devenant « Mont. Ecart » à la
+ * même position, même largeur et même alignement à droite.
  * L'intitulé (Arimo Bold 8 pt ≈ 43,6 pt) tient dans les 16 mm (45,35 pt) de la colonne.
  */
 export const JEU_N3: JeuColonnes = {
@@ -506,10 +518,19 @@ export function yBasLigne(index: number): number {
   return TABLEAU.lignes.yBasPremiere - index * TABLEAU.lignes.pas;
 }
 
-/** Index de colonne (dans COLONNES) où commence la rangée « Valeur des écarts » : Casier. */
-const INDEX_DEBUT_VALEUR_ECARTS = 4;
-/** Index de la colonne du montant : PMP. */
-const INDEX_MONTANT_VALEUR_ECARTS = 7;
+/** Colonne de JEU_ECARTS par sa clé (NaN partout si absente : erreur de gabarit visible aux tests). */
+function colonneEcarts(cle: CleColonne): Pick<Colonne, 'xGauche' | 'xTexte'> {
+  return (
+    JEU_ECARTS.colonnes.find((colonne) => colonne.cle === cle) ?? {
+      xGauche: Number.NaN,
+      xTexte: Number.NaN,
+    }
+  );
+}
+/** La rangée « Valeur des écarts » commence sous Casier. */
+const COLONNE_DEBUT_VALEUR_ECARTS = colonneEcarts('casier');
+/** Le montant s'aligne sur les PMP. */
+const COLONNE_MONTANT_VALEUR_ECARTS = colonneEcarts('pmp');
 
 /**
  * Rangée « Valeur des écarts » (décision du 28/11/2026), inspirée de l'état d'écarts DBS :
@@ -520,15 +541,12 @@ const INDEX_MONTANT_VALEUR_ECARTS = 7;
  */
 export const VALEUR_ECARTS = {
   libelle: 'Valeur des écarts',
-  xGauche: BORNES_COLONNES[INDEX_DEBUT_VALEUR_ECARTS] ?? Number.NaN,
-  xDroite: BORNES_COLONNES[BORNES_COLONNES.length - 1] ?? Number.NaN,
+  xGauche: COLONNE_DEBUT_VALEUR_ECARTS.xGauche,
+  xDroite: JEU_ECARTS.bornes.at(-1) ?? Number.NaN,
   /** Centre du libellé : milieu de Casier → Comptag. */
-  xLibelle:
-    ((BORNES_COLONNES[INDEX_DEBUT_VALEUR_ECARTS] ?? Number.NaN) +
-      (BORNES_COLONNES[INDEX_MONTANT_VALEUR_ECARTS] ?? Number.NaN)) /
-    2,
+  xLibelle: (COLONNE_DEBUT_VALEUR_ECARTS.xGauche + COLONNE_MONTANT_VALEUR_ECARTS.xGauche) / 2,
   /** Fin du montant : même bord que les PMP. */
-  xMontant: COLONNES[INDEX_MONTANT_VALEUR_ECARTS]?.xTexte ?? Number.NaN,
+  xMontant: COLONNE_MONTANT_VALEUR_ECARTS.xTexte,
   taille: TAILLES_POLICE.intitulesColonnes,
   graisse: 'grasse',
 } as const;
