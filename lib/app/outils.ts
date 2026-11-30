@@ -8,8 +8,9 @@ import type { DocumentDbs, Outil } from '../messages';
 export type NomIconeOutil = 'ecarts' | 'tri' | 'ecartsN2';
 
 /**
- * Un outil du site : un onglet de la barre de navigation, une page, et la cible des renvois
- * des messages d'erreur. Ajouter un outil = ajouter une entrée ici (design-system.md §8).
+ * Un outil du site = une étape du parcours d'inventaire : un onglet numéroté de la barre de
+ * navigation (« stepper »), une page, et la cible des renvois des messages d'erreur. Ajouter
+ * une étape = ajouter une entrée ici et sa place dans ORDRE_OUTILS (design-system.md §8).
  */
 export interface DescriptionOutil {
   /** Chemin de la page (« / », « /tri-liste »). */
@@ -18,7 +19,7 @@ export interface DescriptionOutil {
   libelle: string;
   /** Icône de l'onglet et de la pastille d'en-tête de page. */
   icone: NomIconeOutil;
-  /** Rubrique courte de la pastille d'en-tête de page (« Outil 1 · Écarts d’inventaire »). */
+  /** Rubrique courte de la pastille d'en-tête de page (« Étape 1 · Écarts d’inventaire »). */
   rubrique: string;
   /** Une phrase : ce que fait l'outil (infobulle de l'onglet). */
   description: string;
@@ -54,8 +55,24 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   },
 };
 
-/** Ordre d'affichage dans la barre de navigation. */
+/**
+ * Ordre du parcours : la position dans cette liste EST le numéro d'étape (1, 2, 3…), affiché
+ * dans la navbar et la pastille d'en-tête. Source unique : aucun numéro n'est écrit en dur.
+ */
 export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe', 'ecartsN2'];
+
+/** Numéro d'étape (à partir de 1) d'un outil dans le parcours. */
+export function numeroEtape(outil: Outil): number {
+  return ORDRE_OUTILS.indexOf(outil) + 1;
+}
+
+/** Intitulé d'une étape (« Étape 2 »), commun à la navbar et à l'en-tête de page. */
+export function intituleEtape(outil: Outil): string {
+  return `Étape ${numeroEtape(outil)}`;
+}
+
+/** Nom accessible de la navigation entre les étapes. */
+export const NOM_NAVIGATION_ETAPES = 'Étapes du parcours';
 
 /** Onglets qui traitent un document de cette nature (cibles d'un renvoi), dans l'ordre de la navbar. */
 export function outilsPour(document: DocumentDbs): Outil[] {

@@ -1,7 +1,8 @@
 /**
- * Demandes 2 et 3 — barre de navigation entre les trois outils (présente sur toutes les pages) :
- * liens, page active (aria-current), clavier, titres propres à chaque page, libellés jamais
- * tronqués de 1024 px à 4K, aucun appel réseau.
+ * Demandes 2 et 3 — barre de navigation en parcours de 3 étapes (« stepper », présente sur
+ * toutes les pages) : pastilles numérotées 1-2-3 et connecteurs, noms accessibles « Étape N :
+ * <libellé> », étape active (aria-current), navigation libre, clavier, titres propres à chaque
+ * page, libellés jamais tronqués de 1024 px à 4K, aucun appel réseau.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { capturer, surveiller, type Surveillance } from './outils';
@@ -11,8 +12,12 @@ const TRI = 'Trier la liste des pièces non comptées';
 const N3 = 'Liste des écarts N°2 → Liste de comptage N°3';
 const ONGLETS = [ECARTS, TRI, N3];
 
-const navigation = (page: Page) => page.getByRole('navigation', { name: 'Outils' });
-const lien = (page: Page, nom: string) => navigation(page).getByRole('link', { name: nom });
+/** Nom accessible complet d'un lien d'étape : « Étape N : <libellé> ». */
+const nomEtape = (libelle: string) => `Étape ${ONGLETS.indexOf(libelle) + 1} : ${libelle}`;
+
+const navigation = (page: Page) => page.getByRole('navigation', { name: 'Étapes du parcours' });
+const lien = (page: Page, libelle: string) =>
+  navigation(page).getByRole('link', { name: nomEtape(libelle), exact: true });
 
 /** Un seul onglet porte aria-current="page" : celui de la page affichée. */
 async function verifierActif(page: Page, actif: string): Promise<void> {
@@ -34,12 +39,40 @@ test.describe('barre de navigation', () => {
     expect(surveillance.erreursConsole, 'erreurs console').toEqual([]);
   });
 
-  test('trois onglets ; la page courante est mise en évidence ; navigation à la souris', async ({
+  test('trois étapes numérotées dans l’ordre ; l’étape courante est mise en évidence ; navigation libre à la souris', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(navigation(page).getByRole('link')).toHaveText(ONGLETS);
+    // Liste ordonnée de 3 étapes ; noms accessibles « Étape N : <libellé> », dans l'ordre.
+    await expect(navigation(page).getByRole('list')).toHaveCount(1);
+    expect(await navigation(page).locator('ol > li').count()).toBe(3);
+    const liens = navigation(page).getByRole('link');
+    await expect(liens).toHaveCount(3);
+    for (const [i, onglet] of ONGLETS.entries()) {
+      await expect(liens.nth(i)).toHaveAccessibleName(nomEtape(onglet));
+    }
+    // Pastilles visibles 1, 2, 3 (décoratives : aria-hidden) et 2 connecteurs entre elles.
+    await expect(navigation(page).locator('a > span[aria-hidden="true"]')).toHaveText([
+      '1',
+      '2',
+      '3',
+    ]);
+    await expect(navigation(page).locator('[data-connecteur-etapes]')).toHaveCount(2);
     await verifierActif(page, ECARTS);
+    await expect(page.getByText('Étape 1 · Écarts d’inventaire')).toBeVisible();
+    // Étape active : pastille pleine --primary (#007979), chiffre blanc ; les autres non remplies.
+    const fondPastilles = await navigation(page)
+      .locator('a > span[aria-hidden="true"]')
+      .evaluateAll((pastilles) => pastilles.map((p) => getComputedStyle(p).backgroundColor));
+    expect(fondPastilles[0]).toBe('rgb(0, 121, 121)');
+    expect(fondPastilles.slice(1)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+
+    // Navigation libre : l'étape 3 est accessible directement depuis l'étape 1.
+    await lien(page, N3).click();
+    await expect(page).toHaveURL(/\/ecarts-n2$/);
+    await verifierActif(page, N3);
+    await lien(page, ECARTS).click();
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
 
     await lien(page, TRI).click();
@@ -47,6 +80,7 @@ test.describe('barre de navigation', () => {
     await expect(page.getByRole('heading', { level: 1, name: TRI })).toBeVisible();
     await expect(page).toHaveTitle(TRI);
     await verifierActif(page, TRI);
+    await expect(page.getByText('Étape 2 · Tri par casier')).toBeVisible();
     await expect(page.getByText(/il n’est envoyé nulle part/)).toBeVisible();
 
     await lien(page, N3).click();
@@ -54,7 +88,7 @@ test.describe('barre de navigation', () => {
     await expect(page.getByRole('heading', { level: 1, name: N3 })).toBeVisible();
     await expect(page).toHaveTitle(N3);
     await verifierActif(page, N3);
-    await expect(page.getByText('Outil 3 · Écarts N°2')).toBeVisible();
+    await expect(page.getByText('Étape 3 · Écarts N°2')).toBeVisible();
 
     await lien(page, ECARTS).click();
     await expect(page).toHaveURL(/\/$/);
@@ -79,24 +113,51 @@ test.describe('barre de navigation', () => {
       await page.setViewportSize({ width: largeur, height: 800 });
       await page.goto('/ecarts-n2');
       const mesure = await page.evaluate(() => {
-        const nav = document.querySelector('nav[aria-label="Outils"]');
+        const nav = document.querySelector('nav[aria-label="Étapes du parcours"]');
         const liens = [...(nav?.querySelectorAll('a') ?? [])];
         // Nombre de lignes du texte de chaque onglet : sommets distincts des boîtes du texte.
         const lignes = (a: HTMLAnchorElement) => {
-          const libelle = a.querySelector(':scope > span');
+          const libelle = a.querySelector('[data-libelle-etape]');
           if (libelle === null) return 0;
           const plage = document.createRange();
           plage.selectNodeContents(libelle);
           const boites = [...plage.getClientRects()].filter((r) => r.width > 0 && r.height > 4);
           return new Set(boites.map((r) => Math.round(r.top))).size;
         };
-        // Texte coupé : contenu plus large que la boîte (débordement masqué ou ellipse).
+        // Texte visible coupé : contenu plus large que la boîte (débordement masqué ou ellipse).
+        // Le préfixe « Étape N : » réservé aux lecteurs d'écran (.sr-only, 1 px) est exclu.
         const tronque = (a: HTMLAnchorElement) =>
-          [...a.querySelectorAll('span')].some((s) => s.scrollWidth > s.clientWidth + 1);
+          [...a.querySelectorAll('span:not(.sr-only)')].some(
+            (s) => s.scrollWidth > s.clientWidth + 1,
+          );
         const boites = liens.map((a) => a.getBoundingClientRect());
+        // Pastilles : rondes (24 × 24), centrées verticalement sur leur lien.
+        const pastilles = liens.map((a) => {
+          const p = a.querySelector('span[aria-hidden="true"]')?.getBoundingClientRect();
+          const l = a.getBoundingClientRect();
+          return p === undefined
+            ? false
+            : Math.round(p.width) === 24 &&
+                Math.round(p.height) === 24 &&
+                Math.abs(p.top + p.height / 2 - (l.top + l.height / 2)) <= 1;
+        });
+        // Connecteurs : visibles, entre la fin d'une étape et le début de la suivante.
+        const connecteurs = [...(nav?.querySelectorAll('[data-connecteur-etapes]') ?? [])].map(
+          (c, i) => {
+            const r = c.getBoundingClientRect();
+            return (
+              r.width >= 8 &&
+              r.left >= (boites[i]?.right ?? 0) &&
+              r.right <= (boites[i + 1]?.left ?? 0)
+            );
+          },
+        );
         const nom = document.querySelector('header, .sticky')?.querySelector('span.text-sm');
         return {
           lignesParLien: liens.map(lignes),
+          pastilles,
+          connecteurs,
+          hauteurBarre: nav?.closest('.sticky')?.getBoundingClientRect().height ?? 0,
           tronques: liens.filter(tronque).length,
           // Chevauchement : chaque onglet commence après la fin du précédent.
           chevauchements: boites.slice(1).filter((b, i) => b.left < (boites[i]?.right ?? 0)).length,
@@ -112,6 +173,10 @@ test.describe('barre de navigation', () => {
         lignesAttendues,
       ]);
       expect(mesure.tronques, `${largeur} px`).toBe(0);
+      expect(mesure.pastilles, `${largeur} px : pastilles`).toEqual([true, true, true]);
+      expect(mesure.connecteurs, `${largeur} px : connecteurs`).toEqual([true, true]);
+      // La barre garde sa hauteur fixe (65 px, --hauteur-navbar) même sur deux lignes.
+      expect(Math.round(mesure.hauteurBarre), `${largeur} px : hauteur`).toBe(65);
       expect(mesure.chevauchements, `${largeur} px`).toBe(0);
       expect(mesure.gaucheNav, `${largeur} px`).toBeGreaterThan(mesure.droiteNomApplication);
       expect(mesure.droite).toBeLessThanOrEqual(largeur);
@@ -143,6 +208,9 @@ test.describe('barre de navigation', () => {
     await expect(page.getByRole('link', { name: 'Gueudet' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(lien(page, ECARTS)).toBeFocused();
+    // Focus visible : anneau menthe de 2 px autour de l'étape focalisée.
+    await expect(lien(page, ECARTS)).toHaveCSS('outline-style', 'solid');
+    await expect(lien(page, ECARTS)).toHaveCSS('outline-color', 'rgb(104, 200, 177)');
     await page.keyboard.press('Tab');
     await expect(lien(page, TRI)).toBeFocused();
     await page.keyboard.press('Tab');

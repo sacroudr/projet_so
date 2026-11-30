@@ -134,10 +134,10 @@ L'interface suit `../docs/design-system.md` (thème sombre, cartes « verre », 
 Ajouter un outil :
 
 1. `lib/messages.ts` : ajouter son identifiant au type `Outil` (et, pour un nouveau type de document d'entrée, une valeur `DocumentDbs` et sa phrase dans `RENVOIS`).
-2. `lib/app/outils.ts` : ajouter son entrée dans `OUTILS` (`href`, `libelle`, `icone`, `rubrique`, `description`, `entree`) et sa place dans `ORDRE_OUTILS`. Sous 1536 px, la navbar imprime chaque libellé sur deux lignes (coupé après « → ») : revérifier `tests/e2e/navigation.spec.ts` à 1024 px. L'onglet de la barre de navigation et la pastille d'en-tête apparaissent automatiquement. Pour une nouvelle icône : ajouter son tracé dans `components/Icone.tsx` et son nom à `NomIconeOutil`.
+2. `lib/app/outils.ts` : ajouter son entrée dans `OUTILS` (`href`, `libelle`, `icone`, `rubrique`, `description`, `entree`) et sa place dans `ORDRE_OUTILS`. Les outils forment un **parcours en étapes** : la position dans `ORDRE_OUTILS` est le numéro d'étape (`numeroEtape`, `intituleEtape`), affiché dans la pastille ronde de la navbar (« stepper »), dans le nom accessible du lien (« Étape N : <libellé> ») et dans la pastille d'en-tête (« Étape N · <rubrique> ») ; aucun numéro n'est écrit en dur. Sous 1536 px, la navbar imprime chaque libellé sur deux lignes (coupé après « → ») : revérifier `tests/e2e/navigation.spec.ts` (mesures de 1024 px à 4K) et mettre à jour les attendus « Étape N ». L'étape de la barre de navigation et la pastille d'en-tête apparaissent automatiquement. Pour une nouvelle icône : ajouter son tracé dans `components/Icone.tsx` et son nom à `NomIconeOutil`.
 3. `app/<chemin>/page.tsx` : `<CadrePage outil="…" titre="…" sousTitre="…">` contenant un `Parcours` configuré (voir `components/ParcoursTri.tsx`), avec `export const metadata = { title: … }`.
 4. Réutiliser `Dropzone`, `Apercu`, `Actions`, `Anomalies` et les utilitaires `verre`, `bouton-*`, `encadre-*` ; ne pas recréer de style local.
-5. Ajouter un spec e2e et, si l'écran est nouveau, une scène dans `tests/e2e/captures-design.spec.ts`.
+5. Ajouter un spec e2e et, si l'écran est nouveau, une scène dans `tests/e2e/captures-design.spec.ts` ; ajouter le chemin à `tests/e2e/captures-etapes.spec.ts` (captures navbar + accueil de chaque étape dans `../sorties/apercus/etapes/`).
 
 ## Architecture
 

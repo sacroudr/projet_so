@@ -4,7 +4,14 @@ import { ErreurLecture } from '@/lib/erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS, verifierFichier } from '@/lib/extraction/chargerPdf';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import type { ChargeurPdfjs, ModulePdfjs } from '@/lib/extraction/pdfjs';
-import { OUTILS, ORDRE_OUTILS, decouperLibelle, outilsPour } from '@/lib/app/outils';
+import {
+  OUTILS,
+  ORDRE_OUTILS,
+  decouperLibelle,
+  intituleEtape,
+  numeroEtape,
+  outilsPour,
+} from '@/lib/app/outils';
 import { MESSAGES, RENVOIS, type CodeMessage } from '@/lib/messages';
 import { chargerDonnees, chargerFixture } from './outils/fixtures';
 
@@ -204,6 +211,16 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
     expect(OUTILS.ecartsN2.libelle).toBe('Liste des écarts N°2 → Liste de comptage N°3');
     expect(OUTILS.ecartsN2.href).toBe('/ecarts-n2');
     expect(ORDRE_OUTILS).toEqual(['ecarts', 'triListe', 'ecartsN2']);
+  });
+
+  it('parcours en 3 étapes : numéro = position dans ORDRE_OUTILS, intitulé « Étape N »', () => {
+    expect(ORDRE_OUTILS.map(numeroEtape)).toEqual([1, 2, 3]);
+    expect(ORDRE_OUTILS.map(intituleEtape)).toEqual(['Étape 1', 'Étape 2', 'Étape 3']);
+    expect(ORDRE_OUTILS.map((outil) => OUTILS[outil].rubrique)).toEqual([
+      'Écarts d’inventaire',
+      'Tri par casier',
+      'Écarts N°2',
+    ]);
   });
 
   it('navbar étroite : chaque libellé sur deux lignes, coupé après « → » ou au plus équilibré', () => {

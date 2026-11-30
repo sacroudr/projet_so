@@ -77,7 +77,8 @@ interface MesuresApercu {
  * premier des bords suivants : bas de l'écran, bas de la carte, haut du pied collant.
  */
 function mesurerApercu(region: HTMLElement): MesuresApercu {
-  const navbar = document.querySelector('nav[aria-label="Outils"]')?.parentElement?.parentElement;
+  const navbar = document.querySelector('nav[aria-label="Étapes du parcours"]')?.parentElement
+    ?.parentElement;
   const entete = region.querySelector('thead')?.getBoundingClientRect();
   const pied = region.querySelector('tfoot')?.getBoundingClientRect();
   const carte = region.getBoundingClientRect();

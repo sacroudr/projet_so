@@ -6,12 +6,14 @@ import { usePathname } from 'next/navigation';
 import {
   ID_CONTENU,
   NOM_APPLICATION,
+  NOM_NAVIGATION_ETAPES,
   OUTILS,
   ORDRE_OUTILS,
   decouperLibelle,
+  intituleEtape,
+  numeroEtape,
 } from '@/lib/app/outils';
 import logoGueudet from '@/public/brand/gueudet-logo.png';
-import { Icone } from './Icone';
 
 /** Hauteur d'affichage du logo (px) ; la largeur suit le ratio du fichier (1000 × 467). */
 const HAUTEUR_LOGO = 40;
@@ -26,10 +28,43 @@ const HAUTEUR_LOGO = 40;
 function LibelleOnglet({ libelle }: { libelle: string }) {
   const [premiere, seconde] = decouperLibelle(libelle);
   return (
-    <span>
+    <span data-libelle-etape="">
       <span className="block whitespace-nowrap 2xl:inline">{premiere}</span>{' '}
       <span className="block whitespace-nowrap 2xl:inline">{seconde}</span>
     </span>
+  );
+}
+
+/**
+ * Numéro d'étape dans une pastille ronde. Étape active : pastille pleine `--primary` (chiffre
+ * blanc, 5,2:1) cerclée d'un halo menthe ; autres étapes : pastille cerclée, chiffre
+ * `--fg-muted`, qui s'éclaire au survol. Décorative pour les lecteurs d'écran (le numéro est
+ * dans le nom accessible du lien).
+ */
+function PastilleEtape({ numero, actif }: { numero: number; actif: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={[
+        'inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums transition-colors duration-200 ease-premium',
+        actif
+          ? 'bg-primary text-on-primary shadow-[0_0_0_3px_var(--accent-glow)]'
+          : 'border border-fg-subtle/45 text-fg-muted group-hover:border-accent/60 group-hover:text-fg',
+      ].join(' ')}
+    >
+      {numero}
+    </span>
+  );
+}
+
+/** Trait fin entre deux étapes : marque la continuité du parcours (décoratif). */
+function ConnecteurEtapes() {
+  return (
+    <span
+      aria-hidden="true"
+      data-connecteur-etapes=""
+      className="mx-1 h-px w-4 shrink-0 rounded-full bg-fg-subtle/35 2xl:w-5"
+    />
   );
 }
 
@@ -40,8 +75,9 @@ function normaliserChemin(chemin: string): string {
 
 /**
  * Barre du haut, commune à toutes les pages (design-system.md §6) : lien d'évitement, logo
- * Gueudet (lien vers l'accueil), nom de l'application et un onglet par outil, construit à partir
- * de la liste OUTILS (ajouter un outil n'oblige pas à toucher ce composant).
+ * Gueudet (lien vers l'accueil), nom de l'application et le parcours en étapes numérotées
+ * (« stepper »), construit à partir de OUTILS / ORDRE_OUTILS (ajouter une étape n'oblige pas à
+ * toucher ce composant).
  */
 export function Navbar() {
   const chemin = normaliserChemin(usePathname() ?? '/');
@@ -74,36 +110,38 @@ export function Navbar() {
           </span>
         </div>
 
-        <nav aria-label="Outils" className="ml-auto self-stretch">
-          <ul className="flex h-full gap-1">
-            {ORDRE_OUTILS.map((outil) => {
-              const { href, libelle, icone, description } = OUTILS[outil];
+        <nav aria-label={NOM_NAVIGATION_ETAPES} className="ml-auto self-stretch">
+          {/* Liste ordonnée : le parcours a un ordre (étape 1, 2, 3) ; chaque étape reste
+              librement accessible (simple navigation, pas un assistant bloquant). */}
+          <ol className="flex h-full items-center">
+            {ORDRE_OUTILS.map((outil, index) => {
+              const { href, libelle, description } = OUTILS[outil];
               const actif = chemin === href;
               return (
-                <li key={outil} className="flex">
+                <li key={outil} className="flex h-full items-center">
+                  {index > 0 && <ConnecteurEtapes />}
                   <Link
                     href={href}
                     title={description}
                     aria-current={actif ? 'page' : undefined}
                     className={[
-                      'group relative my-2.5 inline-flex items-center gap-2 rounded-champ px-3.5 text-left text-sm leading-tight font-medium transition-colors duration-200 ease-premium',
-                      // Soulignement de l'onglet actif, posé sur la bordure basse de la barre.
-                      "after:absolute after:inset-x-3 after:-bottom-2.5 after:h-0.5 after:rounded-full after:content-['']",
+                      'group relative my-2.5 inline-flex items-center gap-2 rounded-champ py-1.5 pr-3 pl-2 text-left text-sm leading-tight font-medium transition-colors duration-200 ease-premium',
+                      // Soulignement de l'étape active, posé sur la bordure basse de la barre.
+                      "after:absolute after:inset-x-2 after:-bottom-2.5 after:h-0.5 after:rounded-full after:content-['']",
                       actif
                         ? 'text-accent after:bg-accent'
                         : 'text-fg-muted after:bg-transparent hover:bg-surface hover:text-fg',
                     ].join(' ')}
                   >
-                    <Icone
-                      nom={icone}
-                      className={`h-[18px] w-[18px] ${actif ? 'text-accent' : 'text-fg-subtle group-hover:text-fg-muted'}`}
-                    />
+                    <PastilleEtape numero={numeroEtape(outil)} actif={actif} />
+                    {/* Nom accessible : « Étape N : <libellé> » (le chiffre de la pastille est décoratif). */}
+                    <span className="sr-only">{intituleEtape(outil)} : </span>
                     <LibelleOnglet libelle={libelle} />
                   </Link>
                 </li>
               );
             })}
-          </ul>
+          </ol>
         </nav>
       </div>
     </div>

@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
-import { ID_CONTENU, OUTILS, ORDRE_OUTILS } from '@/lib/app/outils';
+import { ID_CONTENU, OUTILS, intituleEtape } from '@/lib/app/outils';
 import type { Outil } from '@/lib/messages';
 import { Icone } from './Icone';
 
 export interface CadrePageProps {
-  /** Outil de la page : pastille (numéro, icône, rubrique) tirée de la liste OUTILS. */
+  /** Outil de la page : pastille (« Étape N », icône, rubrique) tirée de la liste OUTILS. */
   outil: Outil;
   titre: string;
   sousTitre: string;
@@ -14,7 +14,6 @@ export interface CadrePageProps {
 /** En-tête de page (pastille, titre, sous-titre) et zone centrale (§6, §7). */
 export function CadrePage({ outil, titre, sousTitre, children }: CadrePageProps) {
   const { icone, rubrique } = OUTILS[outil];
-  const numero = ORDRE_OUTILS.indexOf(outil) + 1;
   return (
     <>
       <header>
@@ -24,7 +23,7 @@ export function CadrePage({ outil, titre, sousTitre, children }: CadrePageProps)
               <Icone nom={icone} className="h-3.5 w-3.5" />
             </span>
             <span>
-              Outil {numero} <span aria-hidden="true">·</span> {rubrique}
+              {intituleEtape(outil)} <span aria-hidden="true">·</span> {rubrique}
             </span>
           </p>
           <h1 className="text-[32px] leading-tight font-bold tracking-[-0.02em] text-fg">

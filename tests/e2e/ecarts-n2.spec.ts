@@ -50,12 +50,14 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     expect(surveillance.erreursConsole, 'erreurs console').toEqual([]);
   });
 
-  test('accueil : titre, onglet actif, pastille « Outil 3 », dépôt d’un PDF', async ({ page }) => {
+  test('accueil : titre, onglet actif, pastille « Étape 3 », dépôt d’un PDF', async ({ page }) => {
     await expect(page).toHaveTitle(TITRE);
     await expect(page.getByRole('heading', { level: 1, name: TITRE })).toBeVisible();
-    await expect(page.getByText('Outil 3 · Écarts N°2')).toBeVisible();
+    await expect(page.getByText('Étape 3 · Écarts N°2')).toBeVisible();
     await expect(
-      page.getByRole('navigation', { name: 'Outils' }).getByRole('link', { name: TITRE }),
+      page
+        .getByRole('navigation', { name: 'Étapes du parcours' })
+        .getByRole('link', { name: `Étape 3 : ${TITRE}` }),
     ).toHaveAttribute('aria-current', 'page');
     await expect(page.getByLabel('Fichier PDF « Ecarts d’inventaire »')).toHaveAttribute(
       'accept',
