@@ -1,6 +1,6 @@
 /**
- * Demande 3 — filtre de la liste de comptage N°3 (D3-03 à D3-06) : bornes incluses, calcul
- * en entiers, Mont. Ecart vide = 0 €, « au moins une condition ».
+ * Demande 3 — filtre de la liste de comptage N°3 (gros écarts, décision du 30/11/2026) :
+ * bornes incluses, calcul en entiers, Mont. Ecart vide = 0 €, « au moins une condition ».
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -35,65 +35,73 @@ describe('seuils (constantes nommées)', () => {
   });
 
   it('rappel affiché, tiré des constantes', () => {
-    expect(RAPPEL_CONDITIONS_N3).toBe('Écart entre -5 et 5, ou Mont. Ecart entre -150 € et 150 €');
+    expect(RAPPEL_CONDITIONS_N3).toBe('Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -150 € ou ≥ 150 €');
   });
 });
 
-describe('condition 1 : |Ecart| ≤ 5, bornes incluses (D3-03)', () => {
+describe('condition 1 : |Ecart| ≥ 5, bornes incluses', () => {
   it.each([
-    [0, true],
-    [100, true],
-    [-100, true],
+    [0, false],
+    [100, false],
+    [-100, false],
+    [499, false], // 4,99
+    [-499, false], // -4,99
     [500, true], // 5,00
     [-500, true], // -5,00
-    [501, false], // 5,01
-    [-501, false], // -5,01
-    [600, false],
-    [-1_500, false],
+    [600, true], // 6
+    [700, true], // 7
+    [-600, true], // -6
+    [-1_500, true],
   ])('Ecart %i centièmes → %s', (ecart, attendu) => {
-    expect(respecteConditionEcart(l(ecart, 99_999))).toBe(attendu);
+    expect(respecteConditionEcart(l(ecart, 0))).toBe(attendu);
   });
 });
 
-describe('condition 2 : |Mont. Ecart| ≤ 150 €, bornes incluses, vide = 0 € (D3-04, D3-06)', () => {
+describe('condition 2 : |Mont. Ecart| ≥ 150 €, bornes incluses, vide = 0 €', () => {
   it.each([
-    [0, true],
-    [15_000, true], // 150,00
-    [-15_000, true], // -150,00
-    [15_001, false], // 150,01
-    [-15_001, false], // -150,01
-    [-15_075, false], // -150,75 (827018, exemple 1)
-    [12_465, true], // 124,65 (A0007796, exemple 3)
+    [0, false],
+    [14_999, false], // 149,99
+    [-14_999, false], // -149,99
+    [15_000, true], // 150,00 (TV1964, exemple 1)
+    [-15_000, true], // -150,00 (TV1963, exemple 1)
+    [15_100, true], // 151
+    [-15_100, true], // -151
+    [16_000, true], // 160
+    [-16_000, true], // -160,00 (GC4075, exemple 1)
+    [12_000, false], // 120
+    [-14_000, false], // -140
+    [12_465, false], // 124,65 (A0007796, exemple 3)
   ])('Mont. Ecart %i centimes → %s', (montant, attendu) => {
-    expect(respecteConditionMontant(l(99_900, montant))).toBe(attendu);
+    expect(respecteConditionMontant(l(0, montant))).toBe(attendu);
   });
 
-  it('Mont. Ecart vide (null) = 0 € → condition respectée', () => {
-    expect(respecteConditionMontant(l(99_900, null))).toBe(true);
+  it('Mont. Ecart vide (null) = 0 € → condition non respectée', () => {
+    expect(respecteConditionMontant(l(0, null))).toBe(false);
   });
 });
 
-describe('au moins une condition (D3-05)', () => {
+describe('au moins une condition', () => {
   it.each<[string, CleFiltreN3, boolean]>([
-    ['les deux respectées', l(-100, -1_060), true], // 330058 : -1 / -10,60
-    ['condition 1 seule', l(500, -16_000), true],
-    ['condition 2 seule', l(1_500, 12_465), true], // A0007796 : 15 / 124,65
-    ['aucune : bornes juste dépassées', l(501, 15_001), false],
-    ['aucune : bornes négatives juste dépassées', l(-501, -15_001), false],
-    ['Ecart = 5,00 exactement, Mont. énorme', l(-500, -999_999), true],
-    ['Mont. = 150,00 exactement, Ecart énorme', l(12_200, 15_000), true],
-    ['Ecart > 5 et Mont. vide → retenu', l(2_000, null), true],
-    ['HN8835 : 122 / 400,16 → écarté', l(12_200, 40_016), false],
-    ['827018 : -15 / -150,75 → écarté', l(-1_500, -15_075), false],
+    ['aucune : 330058 -1 / -10,60 → écarté', l(-100, -1_060), false],
+    ['aucune : bornes juste en dessous', l(499, 14_999), false],
+    ['aucune : bornes négatives juste en dessous', l(-499, -14_999), false],
+    ['aucune : Ecart faible et Mont. vide → écarté', l(200, null), false],
+    ['condition 1 seule : A0007796 15 / 124,65', l(1_500, 12_465), true],
+    ['condition 1 seule : Ecart = -5,00 exactement', l(-500, -100), true],
+    ['condition 1 seule : Ecart ≥ 5 et Mont. vide → retenu', l(-500, null), true], // X822062
+    ['condition 2 seule : GC4075 -4 / -160,00', l(-400, -16_000), true],
+    ['condition 2 seule : Mont. = 150,00 exactement', l(100, 15_000), true], // TV1964
+    ['les deux : HN8835 122 / 400,16', l(12_200, 40_016), true],
+    ['les deux : 827018 -15 / -150,75', l(-1_500, -15_075), true],
   ])('%s', (_cas, ligne, attendu) => {
     expect(estRetenuN3(ligne)).toBe(attendu);
   });
 
   it('filtrerN3 partage les lignes en gardant leur ordre', () => {
-    const lignes = [l(100, 100), l(600, 20_000), l(600, null), l(-700, -15_001), l(0, 0)];
+    const lignes = [l(100, 100), l(600, 20_000), l(600, null), l(-100, -15_001), l(0, 0)];
     const { retenues, ecartees } = filtrerN3(lignes);
-    expect(retenues).toEqual([lignes[0], lignes[2], lignes[4]]);
-    expect(ecartees).toEqual([lignes[1], lignes[3]]);
+    expect(retenues).toEqual([lignes[1], lignes[2], lignes[3]]);
+    expect(ecartees).toEqual([lignes[0], lignes[4]]);
   });
 });
 
@@ -124,16 +132,16 @@ describe('preparerLignesN3 : filtre, conversion et tri', () => {
 
   it('retenues triées (sans casier en tête), Mont. Ecart repris, écartées comptées', () => {
     const { lignes, nbEcartees } = preparerLignesN3([
-      ecart('B2', 'Z09', -100, -1_060),
-      ecart('OUT', 'A01', 900, 90_000),
+      ecart('B2', 'Z09', -400, -16_000),
+      ecart('OUT', 'A01', -100, -1_060),
       ecart('A1', '', 1_500, 12_465),
-      ecart('B1', 'Z09', 200, null),
+      ecart('B1', 'Z09', 500, null),
     ]);
     expect(nbEcartees).toBe(1);
     expect(lignes.map((x) => [x.reference, x.casier, x.montantEcartCentimes])).toEqual([
       ['A1', '', 12_465],
       ['B1', 'Z09', null],
-      ['B2', 'Z09', -1_060],
+      ['B2', 'Z09', -16_000],
     ]);
     expect(lignes[0]?.qteComptCentiemes).toBe(300);
   });

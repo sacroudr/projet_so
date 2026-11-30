@@ -27,7 +27,7 @@ const COLONNES: readonly ColonneApercu<LigneComptageN3>[] = [
   { intitule: 'Qté compt', valeur: (l) => formaterCentimes(l.qteComptCentiemes), numerique: true },
   {
     intitule: 'Mont. Ecart',
-    // Vide dans DBS (PMP 0,00) → vide ici aussi, comme sur la liste imprimée (D3-06).
+    // Vide dans DBS (PMP 0,00) → vide ici aussi, comme sur la liste imprimée (gros écarts).
     valeur: (l) =>
       l.montantEcartCentimes === null ? '' : formaterCentimes(l.montantEcartCentimes),
     numerique: true,

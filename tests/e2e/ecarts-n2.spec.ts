@@ -1,6 +1,6 @@
 /**
  * Demande 3 — page « Liste des écarts N°2 → Liste de comptage N°3 » (/ecarts-n2) : parcours
- * complet sur exemple1 (639 articles retenus, 7 écartés, 16 pages, téléchargement nommé),
+ * complet sur exemple1 (161 articles retenus, 485 écartés, 5 pages, téléchargement nommé),
  * colonne Mont. Ecart de l'aperçu, écran « aucun article » (état synthétique), dépôt croisé,
  * aucune requête réseau sortante ; captures 1280 × 800 et 1920 × 1080 (sorties/apercus/demande3).
  */
@@ -22,17 +22,20 @@ const apercu = (page: Page) =>
 /** Lignes articles de l'aperçu (les repères de page sont aria-hidden). */
 const lignesApercu = (page: Page) => apercu(page).locator('tbody tr:not([aria-hidden])');
 
-/** État dont aucun article ne respecte les conditions : Ecart 10 et Mont. Ecart 160 €. */
+/**
+ * État dont aucun article ne dépasse les seuils (gros écarts) : Ecart 4,99 / Mont. Ecart
+ * 149,99 €, et Ecart -1 / Mont. Ecart -10,60 € (article par défaut).
+ */
 async function etatSansArticleRetenu(): Promise<Uint8Array> {
-  const hors = (n: number) =>
+  const sousLesSeuils = (n: number) =>
     article(n, {
       qteTheo: '4,00',
-      qteCompt: '14,00',
-      ecart: '10,00',
-      pmp: '16,00',
-      montantEcart: '160,00',
+      qteCompt: '8,99',
+      ecart: '4,99',
+      pmp: '30,06',
+      montantEcart: '149,99',
     });
-  return etatSynthetique(pagesPour([hors(1), hors(2), hors(3)], {}, '480,00'));
+  return etatSynthetique(pagesPour([sousLesSeuils(1), sousLesSeuils(2), article(3)], {}, '289,38'));
 }
 
 test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
@@ -65,23 +68,23 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     );
   });
 
-  test('exemple1 : 639 retenus, 7 écartés, 16 pages ; aperçu Mont. Ecart ; téléchargement nommé', async ({
+  test('exemple1 : 161 retenus, 485 écartés, 5 pages ; aperçu Mont. Ecart ; téléchargement nommé', async ({
     page,
   }) => {
     test.setTimeout(60_000);
     await deposerParBouton(page, 'exemple1.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '639 articles · 200 sans casier · 16 pages',
+      '161 articles · 69 sans casier · 5 pages',
       { timeout: 20_000 },
     );
     await expect(page.getByRole('heading', { name: 'Liste de comptage N°3 prête' })).toBeFocused();
-    await expect(page.getByRole('status')).toContainText('Liste prête : 639 articles');
+    await expect(page.getByRole('status')).toContainText('Liste prête : 161 articles');
     const tuiles = page.getByRole('definition').filter({ hasText: /^\d+$/ });
     await expect(page.getByRole('term').filter({ hasText: 'Articles retenus' })).toBeVisible();
-    await expect(page.getByTestId('ecartes')).toHaveText('7');
-    await expect(tuiles).toHaveText(['639', '7', '200', '16']);
+    await expect(page.getByTestId('ecartes')).toHaveText('485');
+    await expect(tuiles).toHaveText(['161', '485', '69', '5']);
     await expect(page.getByTestId('rappel')).toHaveText(
-      'Conditions : Écart entre -5 et 5, ou Mont. Ecart entre -150 € et 150 €.',
+      'Conditions : Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -150 € ou ≥ 150 €.',
     );
     await expect(page.getByTestId('site')).toHaveText('AMIENS - DURY');
     await expect(page.getByTestId('valeur-ecarts')).toHaveCount(0);
@@ -90,12 +93,17 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     await expect(apercu(page).getByRole('columnheader', { name: 'Mont. Ecart' })).toBeVisible();
     await expect(apercu(page).getByRole('columnheader', { name: 'PMP' })).toHaveCount(0);
     await expect(apercu(page).locator('tfoot')).toHaveCount(0);
-    await expect(lignesApercu(page)).toHaveCount(639);
-    for (const ecarte of ['009121', '827018', '9918373', 'AT2059C', 'HN8835']) {
+    await expect(lignesApercu(page)).toHaveCount(161);
+    // Petits écarts (|Ecart| < 5 et |Mont. Ecart| < 150 €) : écartés.
+    for (const ecarte of ['005581', '005584', '006000', '008000', '008731']) {
       await expect(lignesApercu(page).filter({ hasText: ecarte })).toHaveCount(0);
     }
-    const gc4075 = lignesApercu(page).filter({ hasText: 'GC4075' });
-    await expect(gc4075.locator('td').last()).toHaveText('-160,00');
+    const montant = (reference: string) =>
+      lignesApercu(page).filter({ hasText: reference }).locator('td').last();
+    await expect(montant('GC4075')).toHaveText('-160,00'); // Mont. Ecart seul
+    await expect(montant('HN8835')).toHaveText('400,16'); // les deux conditions
+    await expect(montant('TV1963')).toHaveText('-150,00'); // borne incluse
+    await expect(montant('X822062')).toHaveText(''); // Ecart -5, Mont. Ecart vide
 
     const attente = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage N°3' }).click();
@@ -103,24 +111,20 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_N3_AMIENS_DURY.pdf');
     const octets = readFileSync(await telechargement.path());
     const document = await PDFDocument.load(octets, { updateMetadata: false });
-    expect(document.getPageCount()).toBe(16);
+    expect(document.getPageCount()).toBe(5);
     expect(document.getTitle()).toBe('liste_de_comptage_N3_AMIENS_DURY');
   });
 
-  test('exemple3 : 38 articles, 0 écarté ; 330058 et A0007796 affichés, Mont. Ecart vide gardé vide', async ({
-    page,
-  }) => {
+  test('exemple3 : 1 article (A0007796, par l’écart), 37 écartés dont 330058', async ({ page }) => {
     await deposerParBouton(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '38 articles · 5 sans casier · 1 page',
+      '1 article · 1 sans casier · 1 page',
     );
-    await expect(page.getByTestId('ecartes')).toHaveText('0');
-    const montant = (reference: string) =>
-      lignesApercu(page).filter({ hasText: reference }).locator('td').last();
-    await expect(montant('330058')).toHaveText('-10,60');
-    await expect(montant('A0007796')).toHaveText('124,65');
-    await expect(montant('55560000')).toHaveText('');
-    await expect(lignesApercu(page).first()).toContainText('55560000');
+    await expect(page.getByTestId('ecartes')).toHaveText('37');
+    await expect(lignesApercu(page)).toHaveCount(1);
+    await expect(lignesApercu(page).first()).toContainText('A0007796');
+    await expect(lignesApercu(page).first().locator('td').last()).toHaveText('124,65');
+    await expect(lignesApercu(page).filter({ hasText: '330058' })).toHaveCount(0);
   });
 
   test('aucun article ne respecte les conditions → message, aucun PDF', async ({ page }) => {

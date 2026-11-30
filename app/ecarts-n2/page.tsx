@@ -10,7 +10,7 @@ export default function EcartsN2() {
     <CadrePage
       outil="ecartsN2"
       titre={OUTILS.ecartsN2.libelle}
-      sousTitre="À partir de l’état « Ecarts d’inventaire » du 2ᵉ comptage exporté de Dealer Business, préparer la liste de comptage N°3 des articles dont l’écart reste faible, en quantité ou en valeur."
+      sousTitre="À partir de l’état « Ecarts d’inventaire » du 2ᵉ comptage exporté de Dealer Business, préparer la liste de comptage N°3 des articles dont l’écart est important, en quantité ou en valeur."
     >
       <ParcoursEcartsN3 />
     </CadrePage>

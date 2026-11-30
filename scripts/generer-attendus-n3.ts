@@ -1,8 +1,8 @@
 /**
  * Demande 3 : génère le fichier d'or tests/attendus/n3.json (filtre N°3 sur exemple{1,2,3}).
  * Usage : npx tsx scripts/generer-attendus-n3.ts
- * Le fichier produit doit être VÉRIFIÉ contre demande3-requirements.md §3 (639 / 240 / 38
- * retenus, 7 écartés nommés sur l'exemple 1) avant d'être accepté : il fige ensuite le filtre,
+ * Le fichier produit doit être VÉRIFIÉ contre demande3-requirements.md §3 (161 / 66 / 1
+ * retenus, 485 / 174 / 37 écartés) avant d'être accepté : il fige ensuite le filtre,
  * le tri et les textes imprimés (Qté compt, Mont. Ecart) pour la non-régression.
  */
 import { readFileSync, writeFileSync } from 'node:fs';

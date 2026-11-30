@@ -11,7 +11,12 @@ import { PDFDocument } from 'pdf-lib';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { analyserLectureN3, traiterFichiersN3 } from '@/lib/app/traiterEcartsN3';
 import type { FichierDepose } from '@/lib/app/traiterFichier';
-import { estRetenuN3, preparerLignesN3 } from '@/lib/domain/filtreN3';
+import {
+  estRetenuN3,
+  preparerLignesN3,
+  respecteConditionEcart,
+  respecteConditionMontant,
+} from '@/lib/domain/filtreN3';
 import { nomFichierListeN3, titreListeN3 } from '@/lib/domain/site';
 import type { ResultatLecture } from '@/lib/domain/types';
 import { ErreurLecture } from '@/lib/erreurs';
@@ -105,9 +110,9 @@ function rangeesImprimees(pages: readonly PageTexte[]): string[] {
 
 describe('chiffres attendus (demande3-requirements.md §3)', () => {
   it.each([
-    ['exemple1', 646, 639, 7],
-    ['exemple2', 240, 240, 0],
-    ['exemple3', 38, 38, 0],
+    ['exemple1', 646, 161, 485],
+    ['exemple2', 240, 66, 174],
+    ['exemple3', 38, 1, 37],
   ] as const)('%s : %i articles → %i retenus, %i écartés', (nom, etat, retenus, ecartes) => {
     expect(lectures[nom].lignes).toHaveLength(etat);
     const { lignes, nbEcartees } = preparerLignesN3(lectures[nom].lignes);
@@ -117,29 +122,43 @@ describe('chiffres attendus (demande3-requirements.md §3)', () => {
     expect(listes[nom].nbEcartes).toBe(ecartes);
   });
 
-  it('exemple1 : les 7 articles écartés, nommés et valorisés', () => {
-    const ecartes = lectures.exemple1.lignes
-      .filter((l) => !estRetenuN3(l))
-      .map((l) => [
-        l.reference,
-        formaterCentimes(l.ecartCentiemes),
-        l.montantEcartCentimes === null ? '' : formaterCentimes(l.montantEcartCentimes),
-      ]);
-    expect(ecartes).toEqual([
-      ['009121', '-8,00', '-213,36'],
-      ['696886', '-8,00', '-223,04'],
-      ['819041', '-8,00', '-216,16'],
-      ['827018', '-15,00', '-150,75'],
-      ['9918373', '-6,00', '-429,06'],
-      ['AT2059C', '-6,00', '-210,60'],
-      ['HN8835', '122,00', '400,16'],
+  it('exemple1 : 63 retenus par l’écart, 108 par le montant, 10 par les deux', () => {
+    const retenues = lectures.exemple1.lignes.filter(estRetenuN3);
+    expect(retenues.filter(respecteConditionEcart)).toHaveLength(63);
+    expect(retenues.filter(respecteConditionMontant)).toHaveLength(108);
+    expect(
+      retenues.filter((l) => respecteConditionEcart(l) && respecteConditionMontant(l)),
+    ).toHaveLength(10);
+  });
+
+  it('exemple1 : cas nommés (montant seul, les deux, bornes exactes, Mont. vide)', () => {
+    const verdict = (reference: string): [string, string, string, boolean] => {
+      const ligne = lectures.exemple1.lignes.find((l) => l.reference === reference);
+      if (ligne === undefined) throw new Error(reference);
+      return [
+        reference,
+        formaterCentimes(ligne.ecartCentiemes),
+        ligne.montantEcartCentimes === null ? '' : formaterCentimes(ligne.montantEcartCentimes),
+        estRetenuN3(ligne),
+      ];
+    };
+    expect(['GC4075', 'HN8835', '827018', 'TV1963', 'TV1964', 'X822062'].map(verdict)).toEqual([
+      ['GC4075', '-4,00', '-160,00', true], // condition 2 seule
+      ['HN8835', '122,00', '400,16', true], // les deux
+      ['827018', '-15,00', '-150,75', true], // les deux
+      ['TV1963', '-1,00', '-150,00', true], // borne -150,00 incluse
+      ['TV1964', '1,00', '150,00', true], // borne 150,00 incluse
+      ['X822062', '-5,00', '', true], // borne -5,00 incluse, Mont. vide
     ]);
   });
 
-  it('exemple3 : 330058 (-1 / -10,60) et A0007796 (15 / 124,65) sont affichés', () => {
-    const lignes = attendus.exemple3.lignes;
-    expect(lignes).toContain('330058 | A02B00 | 3,00 | -10,60');
-    expect(lignes).toContain('A0007796 |  | 14,00 | 124,65');
+  it('exemple3 : seul A0007796 (15 / 124,65) est affiché, 330058 (-1 / -10,60) écarté', () => {
+    expect(attendus.exemple3.lignes).toEqual(['A0007796 |  | 14,00 | 124,65']);
+    expect(attendus.exemple3.ecartes).toContainEqual({
+      reference: '330058',
+      ecart: '-1,00',
+      montantEcart: '-10,60',
+    });
     const a0007796 = lectures.exemple3.lignes.find((l) => l.reference === 'A0007796');
     expect(a0007796?.ecartCentiemes).toBe(1_500);
   });
@@ -168,22 +187,24 @@ describe('traitement de la page 3 (lecture identique à la page 1)', () => {
     arrayBuffer: () => Promise.resolve(octets.slice().buffer),
   });
 
-  it('exemple1 : récapitulatif 639 retenus · 7 écartés · 200 sans casier · 16 pages', async () => {
+  it('exemple1 : récapitulatif 161 retenus · 485 écartés · 69 sans casier · 5 pages', async () => {
     const resultat = await traiterFichiersN3(
       [fichier('exemple1.pdf', lireFixture('exemple1.pdf'))],
       { chargeur: chargeurNode },
     );
     if (resultat.statut !== 'succes') throw new Error(resultat.statut);
     expect(resultat.recapitulatif).toMatchObject({
-      nbArticles: 639,
-      nbEcartes: 7,
+      nbArticles: 161,
+      nbEcartes: 485,
       nbArticlesEtat: 646,
-      nbSansCasier: 200,
-      nbPages: 16,
+      nbSansCasier: 69,
+      nbPages: 5,
       site: 'AMIENS - DURY',
       dateInventaire: 'Inventaire du 19/12/2025 à 07:43',
     });
-    expect(resultat.lignes.map((l) => l.reference)).not.toContain('HN8835');
+    const references = resultat.lignes.map((l) => l.reference);
+    expect(references).toContain('HN8835');
+    expect(references).not.toContain('330058');
   }, 30_000);
 
   it('une liste de comptage déposée ici → même refus que la page 1, renvoi vers le tri', async () => {
@@ -209,16 +230,16 @@ describe('traitement de la page 3 (lecture identique à la page 1)', () => {
   }, 30_000);
 
   it('aucun article retenu → message dédié, pas de liste (D3-11)', async () => {
-    // Écart de 10 et Mont. Ecart de 160 € : les deux conditions échouent.
+    // Écart de 4,99 et Mont. Ecart de 149,99 € : juste sous les deux seuils.
     const hors = (n: number) =>
       article(n, {
         qteTheo: '4,00',
-        qteCompt: '14,00',
-        ecart: '10,00',
-        pmp: '16,00',
-        montantEcart: '160,00',
+        qteCompt: '8,99',
+        ecart: '4,99',
+        pmp: '30,06',
+        montantEcart: '149,99',
       });
-    const octets = await etatSynthetique(pagesPour([hors(1), hors(2)], {}, '320,00'));
+    const octets = await etatSynthetique(pagesPour([hors(1), hors(2)], {}, '299,98'));
     const resultat = await traiterFichiersN3([fichier('aucun.pdf', octets)], {
       chargeur: chargeurNode,
     });
@@ -268,18 +289,18 @@ describe('PDF de la liste N°3', () => {
   it('Mont. Ecart : même colonne que le PMP, aligné à droite au format DBS, vide si vide', () => {
     const colonne = JEU_N3.colonnes.at(-1);
     expect(colonne).toMatchObject({ cle: 'montantEcart', alignement: 'droite', xTexte: 564.2 });
-    const page = pagesListes.exemple3[0];
+    const page = pagesListes.exemple1[0];
     if (page === undefined) throw new Error('page');
-    // 1re rangée : 55560000, Mont. Ecart vide dans DBS (PMP 0,00) → cellule vide.
-    expect(cellule(page, 0, 'reference')).toBe('55560000');
-    expect(cellule(page, 0, 'montantEcart')).toBe('');
+    // 2e rangée : 0W70000513000, retenu par l'écart, Mont. Ecart vide dans DBS (PMP 0,00).
+    expect(cellule(page, 1, 'reference')).toBe('0W70000513000');
+    expect(cellule(page, 1, 'montantEcart')).toBe('');
     // Fin de texte alignée sur la même abscisse que les PMP de la demande 1.
     const montants = page.elements.filter(
       (e) => dansColonne(e, 'montantEcart') && e.y > yIntitules + TOLERANCE_Y,
     );
     expect(montants.length).toBeGreaterThan(30);
     for (const m of montants) expect(m.x + m.largeur).toBeCloseTo(564.2, 0);
-    expect(montants.map((m) => m.texte.trim())).toContain('-133,00');
+    expect(montants.map((m) => m.texte.trim())).toContain('-279,40');
   });
 
   it('Comptag vide, Qté compt remplie, « Comptage n° » sans numéro (D3-08)', () => {
@@ -304,12 +325,35 @@ describe('PDF de la liste N°3', () => {
         expect(page.elements.some((e) => e.texte.includes(VALEUR_ECARTS.libelle))).toBe(false);
       }
     }
-    // exemple2 : 240 = 6 × 40 → 6 pages exactement (pas de 7e page pour une rangée total).
-    expect(pagesListes.exemple2).toHaveLength(6);
-    expect(pagesListes.exemple1).toHaveLength(16);
+    // exemple1 : 161 = 4 × 40 + 1 → 5 pages, la dernière avec une seule rangée.
+    expect(pagesListes.exemple1).toHaveLength(5);
+    expect(pagesListes.exemple2).toHaveLength(2);
+    expect(pagesListes.exemple3).toHaveLength(1);
     expect(rangeesImprimees(pagesListes.exemple1.slice(0, 1))).toHaveLength(40);
-    expect(rangeesImprimees(pagesListes.exemple1.slice(-1))).toHaveLength(39);
+    expect(rangeesImprimees(pagesListes.exemple1.slice(-1))).toHaveLength(1);
   });
+
+  it('40 articles retenus = 1 page exactement (pas de 2ᵉ page pour une rangée total)', async () => {
+    const gros = (n: number) =>
+      article(n, {
+        qteTheo: '4,00',
+        qteCompt: '14,00',
+        ecart: '10,00',
+        pmp: '16,00',
+        montantEcart: '160,00',
+      });
+    const articles = Array.from({ length: TABLEAU.lignes.nombre }, (_, i) => gros(i + 1));
+    const octets = await etatSynthetique(pagesPour(articles, {}, '6 400,00'));
+    const liste = await construireListeComptageN3(lireEcarts(await chargerDonnees(octets)), {
+      dateGeneration: DATE_GENERATION,
+      polices,
+    });
+    expect(liste.nbArticles).toBe(TABLEAU.lignes.nombre);
+    expect(liste.nbPages).toBe(1);
+    const pages = await chargerDonnees(liste.octets);
+    expect(pages).toHaveLength(1);
+    expect(rangeesImprimees(pages)).toHaveLength(TABLEAU.lignes.nombre);
+  }, 30_000);
 
   it.each([
     ['exemple1', 'liste_de_comptage_N3_AMIENS_DURY'],
