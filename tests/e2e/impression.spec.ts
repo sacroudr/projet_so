@@ -1,6 +1,7 @@
 /**
  * Bouton « Imprimer » : le fichier garde son nom (liste_de_comptage_<SITE>.pdf, outil 1 ;
- * liste_de_comptage_triee_<SITE>.pdf, outil 2) quel que soit le chemin — lib/app/impression.ts.
+ * liste_de_comptage_triee_<SITE>.pdf, outil 2 ; liste_de_comptage_N3_<SITE>.pdf, outil 3)
+ * quel que soit le chemin — lib/app/impression.ts.
  *
  * Chromium (headless) : la boîte d'impression native ne s'ouvre pas, on vérifie donc ce qui la
  * nourrit : appel de print() sur le cadre du PDF, titre de la page (Chromium en tire le nom
@@ -42,6 +43,12 @@ const OUTILS: readonly CasOutil[] = [
     chemin: '/tri-liste',
     fixture: 'liste_melangee_2p.pdf',
     titre: 'liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON',
+  },
+  {
+    outil: 'outil 3',
+    chemin: '/ecarts-n2',
+    fixture: 'exemple3.pdf',
+    titre: 'liste_de_comptage_N3_CAMPING_CAR_DE_L_ODON',
   },
 ];
 

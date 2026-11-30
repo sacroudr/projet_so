@@ -272,7 +272,9 @@ export type CleColonne =
   | 'pmp'
   // Liste de comptage DBS (modèle et demande 2)
   | 'qteTheo'
-  | 'pa';
+  | 'pa'
+  // Liste de comptage N°3 (demande 3)
+  | 'montantEcart';
 
 export interface Colonne {
   cle: CleColonne;
@@ -439,6 +441,16 @@ export const JEU_TRI: JeuColonnes = {
     colonneDroite(5, 'comptage', 'Comptag', undefined, BORNES_TRI),
     colonneDroite(6, 'pa', 'PA', X_FIN_PRIX, BORNES_TRI),
   ],
+};
+
+/**
+ * Demande 3 (D3-07) : même grille et mêmes colonnes que la demande 1, la dernière (« PMP »)
+ * devenant « Mont. Ecart » à la même position, même largeur et même alignement à droite.
+ * L'intitulé (Arimo Bold 8 pt ≈ 43,6 pt) tient dans les 16 mm (45,35 pt) de la colonne.
+ */
+export const JEU_N3: JeuColonnes = {
+  bornes: BORNES_COLONNES,
+  colonnes: [...COLONNES.slice(0, 7), colonneDroite(7, 'montantEcart', 'Mont. Ecart', X_FIN_PRIX)],
 };
 
 /**

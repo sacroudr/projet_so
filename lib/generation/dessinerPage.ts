@@ -3,6 +3,7 @@ import type {
   EnTeteInventaire,
   EnTeteListe,
   LigneComptage,
+  LigneComptageN3,
   LigneListe,
   RangeeTotalListe,
 } from '../domain/types';
@@ -13,6 +14,7 @@ import {
   EPAISSEUR_TRAIT,
   FILTRES,
   JEU_ECARTS,
+  JEU_N3,
   JEU_TRI,
   PIED,
   TABLEAU,
@@ -275,8 +277,20 @@ function texteCelluleEcarts(ligne: LigneComptage, cle: CleColonne): string {
       return formaterCentimes(ligne.pmpCentimes);
     case 'qteTheo':
     case 'pa':
+    case 'montantEcart':
       return ''; // colonnes absentes de JEU_ECARTS
   }
+}
+
+/**
+ * Texte d'une cellule de la liste N°3 (D3-07, D3-08) : comme la demande 1, avec le Mont. Ecart
+ * au format DBS (« -133,00 ») ; cellule vide quand il est vide dans DBS (D3-06).
+ */
+function texteCelluleN3(ligne: LigneComptageN3, cle: CleColonne): string {
+  if (cle === 'montantEcart') {
+    return ligne.montantEcartCentimes === null ? '' : formaterCentimes(ligne.montantEcartCentimes);
+  }
+  return cle === 'pmp' ? '' : texteCelluleEcarts(ligne, cle); // PMP absent de JEU_N3
 }
 
 /**
@@ -303,7 +317,8 @@ function texteCelluleListe(ligne: LigneListe, cle: CleColonne): string {
       return ligne.pa;
     case 'qteCompt':
     case 'pmp':
-      return ''; // colonnes de la demande 1
+    case 'montantEcart':
+      return ''; // colonnes des demandes 1 et 3
   }
 }
 
@@ -470,6 +485,32 @@ export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: Pol
       lignes: contexte.lignes,
       texteCellule: texteCelluleEcarts,
       valeurEcartsCentimes: contexte.valeurEcartsCentimes,
+    },
+    polices,
+  );
+}
+
+/** Page de la liste de comptage N°3 (demande 3, JEU_N3) : jamais de rangée « Valeur des écarts » (D3-09). */
+export function dessinerPageN3(
+  page: PDFPage,
+  contexte: Omit<ContextePage, 'lignes' | 'valeurEcartsCentimes'> & {
+    lignes: readonly LigneComptageN3[];
+  },
+  polices: PolicesDessin,
+): void {
+  dessinerPageDbs(
+    page,
+    {
+      numeroPage: contexte.numeroPage,
+      dateGeneration: contexte.dateGeneration,
+      dateInventaire: contexte.entete.dateInventaire,
+      listing: ENTETE.listing.texte,
+      filtres: FILTRES_ECARTS,
+      piedGauche: contexte.entete.piedGauche,
+      piedDroit: contexte.entete.piedDroit,
+      jeu: JEU_N3,
+      lignes: contexte.lignes,
+      texteCellule: texteCelluleN3,
     },
     polices,
   );

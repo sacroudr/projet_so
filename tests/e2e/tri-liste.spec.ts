@@ -173,16 +173,22 @@ test.describe('trier une liste de comptage', () => {
     );
   });
 
-  test('dépôt croisé : un état « Ecarts d’inventaire » ici → refus et renvoi vers la page 1', async ({
+  test('dépôt croisé : un état « Ecarts d’inventaire » ici → refus et renvoi vers les pages 1 et 3', async ({
     page,
   }, info) => {
     await deposerParBouton(page, 'exemple3.pdf');
     const alerte = page.getByRole('alert').filter({ hasText: MESSAGES.etatEcartsSurTri });
     await expect(alerte).toBeVisible();
-    await expect(alerte).toContainText(RENVOIS.ecarts);
+    await expect(alerte).toContainText(RENVOIS.etatEcarts);
     await expect(page.getByRole('heading', { name: 'Fichier refusé' })).toBeFocused();
     await expect(page.getByRole('button', { name: /Télécharger/ })).toHaveCount(0);
     await capturer(page, 'tri-erreur', largeur(info));
+    // Deux cibles : la page 1 (action principale) et la page 3 (secondaire).
+    await expect(
+      page.getByRole('link', {
+        name: 'Aller à « Liste des écarts N°2 → Liste de comptage N°3 »',
+      }),
+    ).toHaveAttribute('href', '/ecarts-n2');
 
     await page
       .getByRole('link', { name: 'Aller à « Liste des écarts → Liste de comptage »' })
@@ -198,7 +204,7 @@ test.describe('trier une liste de comptage', () => {
     await deposerParBouton(page, 'liste_melangee_2p.pdf');
     const alerte = page.getByRole('alert').filter({ hasText: MESSAGES.pasEtatEcarts });
     await expect(alerte).toBeVisible();
-    await expect(alerte).toContainText(RENVOIS.triListe);
+    await expect(alerte).toContainText(RENVOIS.listeComptage);
     await page
       .getByRole('link', { name: 'Aller à « Trier la liste des pièces non comptées »' })
       .click();

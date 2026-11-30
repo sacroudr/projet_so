@@ -32,20 +32,29 @@ export const MESSAGES = {
     "Le PDF compte plus de 200 pages : ce n'est pas une « Liste de comptage » exploitable.",
   tropComplexeListe:
     "Le PDF est trop complexe pour être lu : ce n'est pas une « Liste de comptage » exportée de Dealer Business.",
+  // Demande 3 : écarts du 2e comptage → liste de comptage N°3 (D3-11)
+  aucunArticleRetenuN3: 'Aucun article ne respecte les conditions : rien à recompter.',
 } as const;
 
 export type CodeMessage = keyof typeof MESSAGES;
 
-/** Outils (onglets) du site, vers lesquels un message d'erreur peut renvoyer. */
-export type Outil = 'ecarts' | 'triListe';
+/** Outils (onglets) du site (voir lib/app/outils.ts). */
+export type Outil = 'ecarts' | 'triListe' | 'ecartsN2';
 
 /**
- * Phrase ajoutée sous le message quand le fichier déposé relève de l'autre onglet
- * (un état d'écarts sur la page de tri, une liste de comptage sur la page des écarts).
+ * Nature d'un document DBS déposé sur un onglet qui ne le traite pas : l'erreur porte cette
+ * nature, et l'écran renvoie vers TOUS les onglets dont c'est l'entrée (D2-10, demande 3).
  */
-export const RENVOIS: Readonly<Record<Outil, string>> = {
-  ecarts:
-    'Pour préparer la liste des articles à recompter à partir de cet état, utiliser l’onglet « Liste des écarts → Liste de comptage ».',
-  triListe:
+export type DocumentDbs = 'etatEcarts' | 'listeComptage';
+
+/**
+ * Phrase ajoutée sous le message quand le fichier déposé relève d'un autre onglet (un état
+ * d'écarts sur la page de tri, une liste de comptage sur une page d'écarts). Elle cite le
+ * libellé exact de chaque onglet visé (vérifié par tests/unit/erreurs.test.ts).
+ */
+export const RENVOIS: Readonly<Record<DocumentDbs, string>> = {
+  etatEcarts:
+    'C’est un état « Ecarts d’inventaire » : pour préparer la liste des articles à recompter, utiliser l’onglet « Liste des écarts → Liste de comptage » ou, après un 2ᵉ comptage, l’onglet « Liste des écarts N°2 → Liste de comptage N°3 ».',
+  listeComptage:
     'C’est une « Liste de comptage » : pour la trier par casier, utiliser l’onglet « Trier la liste des pièces non comptées ».',
 };

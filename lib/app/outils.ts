@@ -1,10 +1,11 @@
-import type { Outil } from '../messages';
+import { RAPPEL_CONDITIONS_N3 } from '../domain/filtreN3';
+import type { DocumentDbs, Outil } from '../messages';
 
 /**
  * Icônes disponibles pour un outil (tracés SVG dans components/Icone.tsx). Le type est déclaré
  * ici, côté données, pour que la liste des outils reste indépendante de React.
  */
-export type NomIconeOutil = 'ecarts' | 'tri';
+export type NomIconeOutil = 'ecarts' | 'tri' | 'ecartsN2';
 
 /**
  * Un outil du site : un onglet de la barre de navigation, une page, et la cible des renvois
@@ -21,6 +22,8 @@ export interface DescriptionOutil {
   rubrique: string;
   /** Une phrase : ce que fait l'outil (infobulle de l'onglet). */
   description: string;
+  /** Document DBS attendu : un fichier de cette nature déposé ailleurs renvoie ici. */
+  entree: DocumentDbs;
 }
 
 export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
@@ -30,6 +33,7 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
     icone: 'ecarts',
     rubrique: 'Écarts d’inventaire',
     description: 'Préparer la liste des articles à recompter depuis un état des écarts.',
+    entree: 'etatEcarts',
   },
   triListe: {
     href: '/tri-liste',
@@ -38,14 +42,59 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
     rubrique: 'Tri par casier',
     description:
       'Trier par casier la liste de comptage DBS des pièces non comptées, sans la quantité théorique.',
+    entree: 'listeComptage',
+  },
+  ecartsN2: {
+    href: '/ecarts-n2',
+    libelle: 'Liste des écarts N°2 → Liste de comptage N°3',
+    icone: 'ecartsN2',
+    rubrique: 'Écarts N°2',
+    description: `Préparer la liste de comptage N°3 depuis l’état des écarts du 2ᵉ comptage (${RAPPEL_CONDITIONS_N3}).`,
+    entree: 'etatEcarts',
   },
 };
 
 /** Ordre d'affichage dans la barre de navigation. */
-export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe'];
+export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe', 'ecartsN2'];
+
+/** Onglets qui traitent un document de cette nature (cibles d'un renvoi), dans l'ordre de la navbar. */
+export function outilsPour(document: DocumentDbs): Outil[] {
+  return ORDRE_OUTILS.filter((outil) => OUTILS[outil].entree === document);
+}
 
 /** Nom de l'application, affiché discrètement à côté du logo. */
 export const NOM_APPLICATION = 'Outils inventaire';
 
 /** Identifiant de la zone principale de chaque page, cible du lien d'évitement « Aller au contenu ». */
 export const ID_CONTENU = 'contenu';
+
+/** Séparateur des libellés « source → résultat » : coupure préférée d'un libellé sur deux lignes. */
+const FLECHE = ' → ';
+
+/**
+ * Découpe un libellé d'onglet en deux lignes (navbar étroite) : juste après « → » s'il y en a
+ * une (« Liste des écarts → » / « Liste de comptage »), sinon entre deux mots, là où la plus
+ * longue des deux lignes est la plus courte. Les deux lignes rejointes par une espace
+ * redonnent le libellé ; un libellé d'un seul mot reste entier (seconde ligne vide).
+ */
+export function decouperLibelle(libelle: string): [string, string] {
+  const fleche = libelle.indexOf(FLECHE);
+  if (fleche >= 0) {
+    return [libelle.slice(0, fleche + FLECHE.length - 1), libelle.slice(fleche + FLECHE.length)];
+  }
+  const mots = libelle.split(' ');
+  let meilleure: [string, string] = [libelle, ''];
+  let plusLongue = Number.POSITIVE_INFINITY;
+  for (let coupure = 1; coupure < mots.length; coupure++) {
+    const lignes: [string, string] = [
+      mots.slice(0, coupure).join(' '),
+      mots.slice(coupure).join(' '),
+    ];
+    const longueur = Math.max(lignes[0].length, lignes[1].length);
+    if (longueur < plusLongue) {
+      plusLongue = longueur;
+      meilleure = lignes;
+    }
+  }
+  return meilleure;
+}

@@ -56,6 +56,7 @@ function piedTotal(total: RangeeTotalListe | null) {
 }
 
 const CONFIG: ConfigParcours<DonneesTri> = {
+  outil: 'triListe',
   traiter: traiterListeComptage,
   depot: {
     invite: 'Glisser-déposer ici la « Liste de comptage »',

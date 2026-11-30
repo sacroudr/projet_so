@@ -57,6 +57,14 @@ export interface LigneComptage {
 }
 
 /**
+ * Ligne de la liste de comptage N°3 (demande 3, D3-07) : celle de la demande 1, plus le
+ * Mont. Ecart de l'état (imprimé à la place du PMP) ; null quand DBS laisse la cellule vide.
+ */
+export interface LigneComptageN3 extends LigneComptage {
+  montantEcartCentimes: number | null;
+}
+
+/**
  * Portée d'une anomalie : « ligne » = une ligne du tableau en cause (texte brut affiché) ;
  * « etat » = constat global sur l'état (colonnes introuvables, dates, comptage des lignes).
  */

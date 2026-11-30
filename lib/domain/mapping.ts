@@ -1,4 +1,4 @@
-import type { LigneComptage, LigneEcart } from './types';
+import type { LigneComptage, LigneComptageN3, LigneEcart } from './types';
 
 /**
  * Convertit une ligne d'écart en ligne de comptage (RG-05 à RG-08) : textes repris tels
@@ -16,4 +16,9 @@ export function versLigneComptage(ligne: LigneEcart): LigneComptage {
     qteComptCentiemes: ligne.qteComptCentiemes,
     pmpCentimes: ligne.pmpCentimes,
   };
+}
+
+/** Ligne de la liste N°3 (D3-07) : celle de la demande 1 + Mont. Ecart repris tel quel (vide compris). */
+export function versLigneComptageN3(ligne: LigneEcart): LigneComptageN3 {
+  return { ...versLigneComptage(ligne), montantEcartCentimes: ligne.montantEcartCentimes };
 }

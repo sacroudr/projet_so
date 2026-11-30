@@ -21,6 +21,8 @@ const MOTIF_NUMERO_SITE = /^\d+$/;
 const PREFIXE_FICHIER = 'liste_de_comptage';
 /** Liste de comptage triée (demande 2, D2-09). */
 const PREFIXE_FICHIER_TRIE = 'liste_de_comptage_triee';
+/** Liste de comptage N°3 (demande 3, D3-10). */
+const PREFIXE_FICHIER_N3 = 'liste_de_comptage_N3';
 const EXTENSION_PDF = '.pdf';
 /** Signes diacritiques combinants (après décomposition NFD) : é → e, Ç → C. */
 const DIACRITIQUES = /\p{M}+/gu;
@@ -74,4 +76,14 @@ export function titreListeTriee(entete: Pick<EnTeteInventaire, 'piedGauche'>): s
 /** Nom du fichier de la liste triée : `liste_de_comptage_triee_<SITE>.pdf` (D2-09). */
 export function nomFichierListeTriee(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
   return `${titreListeTriee(entete)}${EXTENSION_PDF}`;
+}
+
+/** Titre de la liste N°3 (demande 3) : `liste_de_comptage_N3_<SITE>`, ou `liste_de_comptage_N3`. */
+export function titreListeN3(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
+  return titreListe(entete, PREFIXE_FICHIER_N3);
+}
+
+/** Nom du fichier de la liste N°3 : `liste_de_comptage_N3_<SITE>.pdf` (D3-10). */
+export function nomFichierListeN3(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
+  return `${titreListeN3(entete)}${EXTENSION_PDF}`;
 }

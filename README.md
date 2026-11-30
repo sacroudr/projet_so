@@ -1,6 +1,6 @@
 # Liste de comptage
 
-> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), ou trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2).
+> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2), ou prépare la liste de comptage N°3 à partir de l'état des écarts du 2ᵉ comptage, limitée aux petits écarts (page `/ecarts-n2`, demande 3).
 
 ## Overview
 
@@ -8,8 +8,8 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Deux outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage » (`/`) et « Trier la liste des pièces non comptées » (`/tri-liste`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
-- **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
+- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≤ 5 ou |Mont. Ecart| ≤ 150 €, seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
+- **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2), `../docs/demande3-requirements.md` (demande 3) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack
 
@@ -83,33 +83,38 @@ Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`
 | `npx tsx scripts/generer-attendus.ts` | régénère les fichiers d'or `tests/attendus/*.json` (à revérifier à la main) |
 | `npx tsx scripts/generer-exemples.ts` | génère les listes des exemples dans `../sorties/` sous leur nom réel (`liste_de_comptage_<SITE>.pdf`, anciens PDF du script supprimés ; date fixe 26/11/2026 14:30) |
 | `npx tsx scripts/generer-exemples-tri.ts` | demande 2 : fabrique les listes mélangées à partir de `modele.pdf` (fixtures `tests/fixtures/liste_melangee*.pdf`) et les listes triées dans `../sorties/demande2/` (date fixe 28/11/2026 14:30) |
+| `npx tsx scripts/generer-exemples-n3.ts` | demande 3 : listes N°3 des exemples dans `../sorties/demande3/` (`liste_de_comptage_N3_<SITE>.pdf`, date fixe 30/11/2026 14:30) et aperçus PNG page 1 / dernière page dans `../sorties/demande3/apercus/` |
+| `npx tsx scripts/generer-attendus-n3.ts` | demande 3 : régénère le fichier d'or `tests/attendus/n3.json` (à revérifier contre `demande3-requirements.md` §3) |
 | `npx tsx scripts/rendre-apercus.ts` | rend des pages PDF en PNG : `<dossier> <pdf>:<page\|last>[:nom] …` |
 
 ## Structure
 
 ```
 app/                  layout (barre de navigation, Inter, lang="fr", noindex), page « / », page « /tri-liste »,
+                      page « /ecarts-n2 »,
                       icon.png (favicon Gueudet), globals.css (tokens du design system + utilitaires)
-components/           Navbar, CadrePage, Parcours (générique) + ParcoursEcarts / ParcoursTri, Dropzone, Apercu,
+components/           Navbar, CadrePage, Parcours (générique) + ParcoursEcarts / ParcoursTri / ParcoursEcartsN3, Dropzone, Apercu,
                       Anomalies, Actions, Icone (famille d'icônes SVG unique)
 lib/                  logique pure, testable sans navigateur
   app/                traiterFichier.ts (parcours commun + demande 1), traiterListe.ts (demande 2),
-                      outils.ts (liste des outils : libellé, chemin, icône, rubrique, description)
-  domain/             types.ts, mapping.ts, tri.ts
+                      traiterEcartsN3.ts (demande 3),
+                      outils.ts (liste des outils : libellé, chemin, icône, rubrique, description, entrée)
+  domain/             types.ts, mapping.ts, tri.ts, site.ts, filtreN3.ts (seuils et filtre de la demande 3)
   extraction/         lecture pdf.js : chargerPdf, pages, colonnes (profils), lignes, nombres, lireEcarts, lireListeComptage
   validation/         controles.ts, controlesListe.ts : contrôles de cohérence
   generation/         gabarit.ts (coordonnées et jeux de colonnes DBS), dessinerPage.ts, documentDbs.ts,
-                      genererListeComptage.ts, genererListeTriee.ts
+                      genererListeComptage.ts, genererListeTriee.ts, genererListeComptageN3.ts
   messages.ts         textes d'erreur affichés (français)
   erreurs.ts          classes d'erreur (ErreurLecture, FormatInvalideError)
 public/               brand/ (logo et emblème Gueudet), fonts/ (Arimo pour les PDF, licence OFL), robots.txt,
                       pdf.worker.min.mjs (généré)
-scripts/              copier-worker.mjs, mesurer-gabarit.ts, generer-attendus.ts,
-                      generer-exemples.ts, rendre-apercus.ts, mesures-modele.json
+scripts/              copier-worker.mjs, mesurer-gabarit.ts, generer-attendus.ts, generer-attendus-n3.ts,
+                      generer-exemples.ts, generer-exemples-tri.ts, generer-exemples-n3.ts, rendre-apercus.ts,
+                      mesures-modele.json
 tests/
   fixtures/           exemple1-3.pdf (états d'écarts), modele.pdf (liste de comptage DBS),
                       liste_melangee.pdf / liste_melangee_2p.pdf (listes mélangées fabriquées)
-  attendus/           fichiers d'or JSON (exemple1-3)
+  attendus/           fichiers d'or JSON (exemple1-3, liste_reelle, n3)
   unit/               *.test.ts (Vitest)
   e2e/                *.spec.ts (Playwright)
 next.config.ts        en-têtes de sécurité (CSP, nosniff, no-referrer, noindex)
@@ -128,8 +133,8 @@ L'interface suit `../docs/design-system.md` (thème sombre, cartes « verre », 
 
 Ajouter un outil :
 
-1. `lib/messages.ts` : ajouter son identifiant au type `Outil` (et, si besoin, une phrase de renvoi dans `RENVOIS`).
-2. `lib/app/outils.ts` : ajouter son entrée dans `OUTILS` (`href`, `libelle`, `icone`, `rubrique`, `description`) et sa place dans `ORDRE_OUTILS`. L'onglet de la barre de navigation et la pastille d'en-tête apparaissent automatiquement. Pour une nouvelle icône : ajouter son tracé dans `components/Icone.tsx` et son nom à `NomIconeOutil`.
+1. `lib/messages.ts` : ajouter son identifiant au type `Outil` (et, pour un nouveau type de document d'entrée, une valeur `DocumentDbs` et sa phrase dans `RENVOIS`).
+2. `lib/app/outils.ts` : ajouter son entrée dans `OUTILS` (`href`, `libelle`, `icone`, `rubrique`, `description`, `entree`) et sa place dans `ORDRE_OUTILS`. Sous 1536 px, la navbar imprime chaque libellé sur deux lignes (coupé après « → ») : revérifier `tests/e2e/navigation.spec.ts` à 1024 px. L'onglet de la barre de navigation et la pastille d'en-tête apparaissent automatiquement. Pour une nouvelle icône : ajouter son tracé dans `components/Icone.tsx` et son nom à `NomIconeOutil`.
 3. `app/<chemin>/page.tsx` : `<CadrePage outil="…" titre="…" sousTitre="…">` contenant un `Parcours` configuré (voir `components/ParcoursTri.tsx`), avec `export const metadata = { title: … }`.
 4. Réutiliser `Dropzone`, `Apercu`, `Actions`, `Anomalies` et les utilitaires `verre`, `bouton-*`, `encadre-*` ; ne pas recréer de style local.
 5. Ajouter un spec e2e et, si l'écran est nouveau, une scène dans `tests/e2e/captures-design.spec.ts`.

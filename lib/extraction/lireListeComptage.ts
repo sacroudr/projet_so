@@ -469,10 +469,10 @@ function controlerTotaux(
     );
 }
 
-/** Message d'un PDF qui n'est pas une liste de comptage (avec renvoi s'il s'agit d'un état d'écarts). */
+/** Message d'un PDF qui n'est pas une liste de comptage (avec renvoi vers les onglets d'écarts s'il s'agit d'un état d'écarts). */
 function erreurPasListe(pages: readonly PageTexte[]): ErreurLecture {
   if (pages.some(estPageEcarts)) {
-    return new ErreurLecture('etatEcartsSurTri', MESSAGES.etatEcartsSurTri, 'ecarts');
+    return new ErreurLecture('etatEcartsSurTri', MESSAGES.etatEcartsSurTri, 'etatEcarts');
   }
   return new ErreurLecture('pasListeComptage', MESSAGES.pasListeComptage);
 }

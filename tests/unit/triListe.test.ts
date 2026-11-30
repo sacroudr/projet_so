@@ -339,7 +339,7 @@ describe('orchestration de la page « Trier la liste des pièces non comptées �
       statut: 'erreur',
       code: 'etatEcartsSurTri',
       message: MESSAGES.etatEcartsSurTri,
-      renvoi: 'ecarts',
+      renvoi: 'etatEcarts',
     });
   });
 
@@ -351,7 +351,7 @@ describe('orchestration de la page « Trier la liste des pièces non comptées �
       statut: 'erreur',
       code: 'pasEtatEcarts',
       message: MESSAGES.pasEtatEcarts,
-      renvoi: 'triListe',
+      renvoi: 'listeComptage',
     });
   }, 30_000);
 

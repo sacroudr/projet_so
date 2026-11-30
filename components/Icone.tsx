@@ -15,6 +15,17 @@ const TRACES = {
       <path d="M9 16.5h6" />
     </>
   ),
+  // Demande 3 : presse-papiers de la liste, lignes en entonnoir (liste filtrée).
+  ecartsN2: (
+    <>
+      <path d="M9 4h6a1 1 0 0 1 1 1v1H8V5a1 1 0 0 1 1-1Z" />
+      <path d="M16 5h1.5A1.5 1.5 0 0 1 19 6.5v12a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 18.5v-12A1.5 1.5 0 0 1 6.5 5H8" />
+      <path d="M8.5 10h7" />
+      <path d="M10 13.5h4" />
+      <path d="M11.25 17h1.5" />
+    </>
+  ),
+  filtre: <path d="M4 5h16l-6.25 7.5V18l-3.5 1.75V12.5z" />,
   tri: (
     <>
       <path d="m3 16 4 4 4-4" />

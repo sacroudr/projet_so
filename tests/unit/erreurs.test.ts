@@ -4,7 +4,7 @@ import { ErreurLecture } from '@/lib/erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS, verifierFichier } from '@/lib/extraction/chargerPdf';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import type { ChargeurPdfjs, ModulePdfjs } from '@/lib/extraction/pdfjs';
-import { OUTILS, ORDRE_OUTILS } from '@/lib/app/outils';
+import { OUTILS, ORDRE_OUTILS, decouperLibelle, outilsPour } from '@/lib/app/outils';
 import { MESSAGES, RENVOIS, type CodeMessage } from '@/lib/messages';
 import { chargerDonnees, chargerFixture } from './outils/fixtures';
 
@@ -181,14 +181,40 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
     expect(texte).not.toMatch(DEUXIEME_PERSONNE);
   });
 
-  it('chaque renvoi cite le libellé exact de l’onglet visé', () => {
-    for (const outil of ORDRE_OUTILS)
-      expect(RENVOIS[outil]).toContain(`« ${OUTILS[outil].libelle} »`);
+  it('chaque renvoi cite le libellé exact de chaque onglet visé (et seulement ceux-là)', () => {
+    for (const document of ['etatEcarts', 'listeComptage'] as const) {
+      const cibles = outilsPour(document);
+      expect(cibles.length).toBeGreaterThan(0);
+      for (const outil of ORDRE_OUTILS) {
+        const cite = RENVOIS[document].includes(`« ${OUTILS[outil].libelle} »`);
+        expect(cite, `${document} → ${outil}`).toBe(cibles.includes(outil));
+      }
+    }
+  });
+
+  it('un état d’écarts renvoie vers les onglets 1 et 3, une liste de comptage vers le 2', () => {
+    expect(outilsPour('etatEcarts')).toEqual(['ecarts', 'ecartsN2']);
+    expect(outilsPour('listeComptage')).toEqual(['triListe']);
   });
 
   it('libellés des onglets', () => {
     expect(OUTILS.ecarts.libelle).toBe('Liste des écarts → Liste de comptage');
     expect(OUTILS.triListe.libelle).toBe('Trier la liste des pièces non comptées');
     expect(OUTILS.triListe.href).toBe('/tri-liste');
+    expect(OUTILS.ecartsN2.libelle).toBe('Liste des écarts N°2 → Liste de comptage N°3');
+    expect(OUTILS.ecartsN2.href).toBe('/ecarts-n2');
+    expect(ORDRE_OUTILS).toEqual(['ecarts', 'triListe', 'ecartsN2']);
+  });
+
+  it('navbar étroite : chaque libellé sur deux lignes, coupé après « → » ou au plus équilibré', () => {
+    expect(ORDRE_OUTILS.map((outil) => decouperLibelle(OUTILS[outil].libelle))).toEqual([
+      ['Liste des écarts →', 'Liste de comptage'],
+      ['Trier la liste des', 'pièces non comptées'],
+      ['Liste des écarts N°2 →', 'Liste de comptage N°3'],
+    ]);
+    for (const outil of ORDRE_OUTILS) {
+      expect(decouperLibelle(OUTILS[outil].libelle).join(' ')).toBe(OUTILS[outil].libelle);
+    }
+    expect(decouperLibelle('Outil')).toEqual(['Outil', '']);
   });
 });

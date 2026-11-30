@@ -35,8 +35,8 @@ test.describe('parcours complet', () => {
     ).toBeVisible();
     await expect(page.locator('input[type="file"]')).toHaveAttribute('accept', 'application/pdf');
 
-    // Ordre de tabulation : lien d'évitement, logo, les 2 onglets de la barre, puis le dépôt.
-    for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
+    // Ordre de tabulation : lien d'évitement, logo, les 3 onglets de la barre, puis le dépôt.
+    for (let i = 0; i < 6; i++) await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
     // Réessai : avant l'hydratation de React, Entrée n'ouvre pas encore le sélecteur.
     let selecteur: FileChooser | undefined;

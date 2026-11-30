@@ -9,7 +9,7 @@ import { lireEcarts } from '../extraction/lireEcarts';
 import type { ChargeurPdfjs } from '../extraction/pdfjs';
 import { FICHIERS_POLICE, TABLEAU } from '../generation/gabarit';
 import type { ListeComptage, PolicesListe } from '../generation/genererListeComptage';
-import { MESSAGES, type CodeMessage, type Outil } from '../messages';
+import { MESSAGES, type CodeMessage, type DocumentDbs } from '../messages';
 import { controler, estBloquant, verifierArticlesPresents } from '../validation/controles';
 
 /**
@@ -38,14 +38,14 @@ export interface Recapitulatif {
 }
 
 /**
- * Issue d'un traitement, commune aux deux outils : succès (données propres à l'outil, `T`),
- * lignes illisibles (génération bloquée) ou fichier refusé. `renvoi` : le fichier relève de
- * l'autre onglet (D2-10).
+ * Issue d'un traitement, commune à tous les outils : succès (données propres à l'outil, `T`),
+ * lignes illisibles (génération bloquée) ou fichier refusé. `renvoi` : nature du fichier, qui
+ * relève d'un ou plusieurs autres onglets (D2-10).
  */
 export type ResultatTraitementDe<T extends object> =
   | ({ statut: 'succes'; avertissements: Anomalie[] } & T)
   | { statut: 'anomalies'; message: string; anomalies: Anomalie[] }
-  | { statut: 'erreur'; code: CodeMessage; message: string; renvoi?: Outil };
+  | { statut: 'erreur'; code: CodeMessage; message: string; renvoi?: DocumentDbs };
 
 export type ResultatTraitement = ResultatTraitementDe<{
   lecture: ResultatLecture;
@@ -63,7 +63,7 @@ export interface OptionsTraitement {
   surProgression?: (pageLue: number, totalPages: number) => void;
 }
 
-export function echec(code: CodeMessage, renvoi?: Outil): EchecTraitement {
+export function echec(code: CodeMessage, renvoi?: DocumentDbs): EchecTraitement {
   const resultat: EchecTraitement = { statut: 'erreur', code, message: MESSAGES[code] };
   return renvoi === undefined ? resultat : { ...resultat, renvoi };
 }

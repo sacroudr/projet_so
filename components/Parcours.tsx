@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { OUTILS } from '@/lib/app/outils';
+import { OUTILS, outilsPour } from '@/lib/app/outils';
 import {
   formaterRecapitulatif,
   type OptionsTraitement,
@@ -11,7 +11,7 @@ import {
 } from '@/lib/app/traiterFichier';
 import type { Anomalie } from '@/lib/domain/types';
 import type { ListeComptage } from '@/lib/generation/documentDbs';
-import { RENVOIS, type Outil } from '@/lib/messages';
+import { RENVOIS, type DocumentDbs, type Outil } from '@/lib/messages';
 import { Actions } from './Actions';
 import { Anomalies } from './Anomalies';
 import { Dropzone } from './Dropzone';
@@ -28,6 +28,8 @@ export interface Detail {
   numerique?: boolean;
   /** Chiffre clé : affiché en tuile (avec cette icône) plutôt que dans la liste des détails. */
   tuile?: NomIcone;
+  /** Tuile placée juste après « Articles » (et non après « Pages »), ex. « Écartés ». */
+  apresArticles?: boolean;
 }
 
 /**
@@ -36,9 +38,15 @@ export interface Detail {
  * erreurs, anomalies, focus, annonces) est partagé.
  */
 export interface ConfigParcours<T extends object> {
+  /** Outil de la page : jamais proposé comme cible d'un renvoi. */
+  outil: Outil;
   traiter: (fichiers: File[], options: OptionsTraitement) => Promise<ResultatTraitementDe<T>>;
   depot: { invite: string; libelleFichier: string };
   titreSucces: string;
+  /** Intitulé de la tuile du nombre d'articles ; « Articles » par défaut. */
+  libelleArticles?: string;
+  /** Une ligne sous le récapitulatif (ex. rappel des conditions du filtre de la page 3). */
+  rappel?: string;
   recapitulatif: (
     succes: SuccesDe<T>,
   ) => Pick<Recapitulatif, 'nbArticles' | 'nbSansCasier' | 'nbPages'>;
@@ -54,7 +62,7 @@ export interface ConfigParcours<T extends object> {
 type Etat<T extends object> =
   | { etape: 'accueil' }
   | { etape: 'lecture'; nomFichier: string; pageLue: number; totalPages: number | null }
-  | { etape: 'erreur'; nomFichier: string; message: string; renvoi?: Outil }
+  | { etape: 'erreur'; nomFichier: string; message: string; renvoi?: DocumentDbs }
   | { etape: 'anomalies'; nomFichier: string; message: string; anomalies: Anomalie[] }
   | { etape: 'succes'; nomFichier: string; succes: SuccesDe<T> };
 
@@ -166,42 +174,12 @@ export function Parcours<T extends object>({ config }: { config: ConfigParcours<
       )}
 
       {etat.etape === 'erreur' && (
-        <section aria-labelledby="titre-resultat" className="flex max-w-3xl flex-col gap-5">
-          <div role="alert" className="encadre-erreur flex gap-4 px-6 py-5">
-            <Icone nom="erreur" className="mt-0.5 h-6 w-6 text-danger" />
-            <div className="flex min-w-0 flex-col gap-2">
-              <h2
-                id="titre-resultat"
-                ref={refTitreResultat}
-                tabIndex={-1}
-                className="text-lg font-semibold text-fg"
-              >
-                Fichier refusé
-              </h2>
-              <p className="text-fg">{etat.message}</p>
-              {etat.renvoi !== undefined && <p className="text-fg-muted">{RENVOIS[etat.renvoi]}</p>}
-              <NomFichier nom={etat.nomFichier} />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Une seule action principale : le renvoi s'il existe, sinon un nouveau dépôt. */}
-            {etat.renvoi !== undefined && (
-              <Link href={OUTILS[etat.renvoi].href} className="bouton bouton-principal px-6">
-                <Icone nom={OUTILS[etat.renvoi].icone} />
-                Aller à « {OUTILS[etat.renvoi].libelle} »
-                <Icone nom="fleche" className="h-4 w-4" />
-              </Link>
-            )}
-            <button
-              type="button"
-              className={`bouton ${etat.renvoi === undefined ? 'bouton-principal px-6' : 'bouton-secondaire'}`}
-              onClick={recommencer}
-            >
-              <Icone nom="recommencer" className="h-[18px] w-[18px]" />
-              Choisir un autre fichier
-            </button>
-          </div>
-        </section>
+        <EcranErreur
+          etat={etat}
+          outilCourant={config.outil}
+          refTitre={refTitreResultat}
+          onRecommencer={recommencer}
+        />
       )}
 
       {etat.etape === 'anomalies' && (
@@ -217,6 +195,69 @@ export function Parcours<T extends object>({ config }: { config: ConfigParcours<
         />
       )}
     </>
+  );
+}
+
+/**
+ * Écran « Fichier refusé ». Si le fichier relève d'autres onglets (renvoi), un lien par onglet
+ * cible : le premier est l'action principale, les suivants et « Choisir un autre fichier »
+ * sont secondaires ; sans renvoi, l'action principale est un nouveau dépôt.
+ */
+function EcranErreur({
+  etat,
+  outilCourant,
+  refTitre,
+  onRecommencer,
+}: {
+  etat: Extract<Etat<object>, { etape: 'erreur' }>;
+  outilCourant: Outil;
+  refTitre: RefObject<HTMLHeadingElement | null>;
+  onRecommencer: () => void;
+}) {
+  const cibles =
+    etat.renvoi === undefined ? [] : outilsPour(etat.renvoi).filter((o) => o !== outilCourant);
+  return (
+    <section aria-labelledby="titre-resultat" className="flex max-w-3xl flex-col gap-5">
+      <div role="alert" className="encadre-erreur flex gap-4 px-6 py-5">
+        <Icone nom="erreur" className="mt-0.5 h-6 w-6 text-danger" />
+        <div className="flex min-w-0 flex-col gap-2">
+          <h2
+            id="titre-resultat"
+            ref={refTitre}
+            tabIndex={-1}
+            className="text-lg font-semibold text-fg"
+          >
+            Fichier refusé
+          </h2>
+          <p className="text-fg">{etat.message}</p>
+          {cibles.length > 0 && etat.renvoi !== undefined && (
+            <p className="text-fg-muted">{RENVOIS[etat.renvoi]}</p>
+          )}
+          <NomFichier nom={etat.nomFichier} />
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        {cibles.map((outil, rang) => (
+          <Link
+            key={outil}
+            href={OUTILS[outil].href}
+            className={`bouton ${rang === 0 ? 'bouton-principal px-6' : 'bouton-secondaire'}`}
+          >
+            <Icone nom={OUTILS[outil].icone} />
+            Aller à « {OUTILS[outil].libelle} »
+            <Icone nom="fleche" className="h-4 w-4" />
+          </Link>
+        ))}
+        <button
+          type="button"
+          className={`bouton ${cibles.length === 0 ? 'bouton-principal px-6' : 'bouton-secondaire'}`}
+          onClick={onRecommencer}
+        >
+          <Icone nom="recommencer" className="h-[18px] w-[18px]" />
+          Choisir un autre fichier
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -380,6 +421,17 @@ function Tuile({
   );
 }
 
+function TuileDetail({ detail }: { detail: Detail }) {
+  return (
+    <Tuile
+      terme={detail.terme}
+      valeur={detail.valeur}
+      icone={detail.tuile ?? 'valeur'}
+      testId={detail.testId}
+    />
+  );
+}
+
 function Succes<T extends object>({
   etat,
   config,
@@ -397,6 +449,8 @@ function Succes<T extends object>({
   const recapitulatif = config.recapitulatif(succes);
   const details = config.details(succes);
   const tuilesOutil = details.filter((d) => d.tuile !== undefined);
+  const tuilesApresArticles = tuilesOutil.filter((d) => d.apresArticles === true);
+  const tuilesFin = tuilesOutil.filter((d) => d.apresArticles !== true);
   const lignesDetail = details.filter((d) => d.tuile === undefined);
   return (
     <section aria-labelledby="titre-resultat" className="flex flex-1 flex-col gap-5">
@@ -423,6 +477,12 @@ function Succes<T extends object>({
               <p data-testid="recapitulatif" className="text-sm text-fg-muted tabular-nums">
                 {formaterRecapitulatif(recapitulatif)}
               </p>
+              {config.rappel !== undefined && (
+                <p data-testid="rappel" className="flex items-center gap-1.5 text-sm text-fg-muted">
+                  <Icone nom="filtre" className="h-4 w-4 text-fg-subtle" />
+                  {config.rappel}
+                </p>
+              )}
             </div>
           </div>
           {/* Écran haut : liste en grille (terme | valeur). Écran bas : paires côte à côte. */}
@@ -449,17 +509,18 @@ function Succes<T extends object>({
           aria-label="Chiffres clés"
           className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-3 ecran-bas:flex ecran-bas:flex-wrap"
         >
-          <Tuile terme="Articles" valeur={String(recapitulatif.nbArticles)} icone="articles" />
+          <Tuile
+            terme={config.libelleArticles ?? 'Articles'}
+            valeur={String(recapitulatif.nbArticles)}
+            icone="articles"
+          />
+          {tuilesApresArticles.map((detail) => (
+            <TuileDetail key={detail.terme} detail={detail} />
+          ))}
           <Tuile terme="Sans casier" valeur={String(recapitulatif.nbSansCasier)} icone="casier" />
           <Tuile terme="Pages" valeur={String(recapitulatif.nbPages)} icone="pages" />
-          {tuilesOutil.map((detail) => (
-            <Tuile
-              key={detail.terme}
-              terme={detail.terme}
-              valeur={detail.valeur}
-              icone={detail.tuile ?? 'valeur'}
-              testId={detail.testId}
-            />
+          {tuilesFin.map((detail) => (
+            <TuileDetail key={detail.terme} detail={detail} />
           ))}
         </dl>
 

@@ -18,7 +18,7 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: 'Liste de comptage',
   description:
-    "Génère une liste de comptage DBS à partir d'un état « Ecarts d'inventaire », ou trie une liste de comptage DBS par casier. Traitement local, aucun envoi.",
+    "Génère une liste de comptage DBS à partir d'un état « Ecarts d'inventaire » (1er ou 2e comptage), ou trie une liste de comptage DBS par casier. Traitement local, aucun envoi.",
   robots: { index: false, follow: false },
 };
 

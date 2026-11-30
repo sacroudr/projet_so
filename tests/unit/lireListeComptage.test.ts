@@ -181,7 +181,7 @@ describe('lireListeComptage — modele.pdf (liste DBS réelle, 28 pages)', () =>
 describe('lireListeComptage — refus et renvois (D2-10)', () => {
   it('un état « Ecarts d’inventaire » est refusé avec renvoi vers l’autre onglet', async () => {
     const pages = await chargerFixture('exemple3.pdf');
-    attendreErreur(() => lireListeComptage(pages), 'etatEcartsSurTri', 'ecarts');
+    attendreErreur(() => lireListeComptage(pages), 'etatEcartsSurTri', 'etatEcarts');
   });
 
   it('réciproque : une liste de comptage sur la page des écarts → pasEtatEcarts, renvoi tri', () => {
@@ -194,7 +194,7 @@ describe('lireListeComptage — refus et renvois (D2-10)', () => {
     expect(erreur).toMatchObject({
       code: 'pasEtatEcarts',
       message: MESSAGES.pasEtatEcarts,
-      renvoi: 'triListe',
+      renvoi: 'listeComptage',
     });
   });
 
