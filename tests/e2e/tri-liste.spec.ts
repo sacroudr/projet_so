@@ -191,7 +191,7 @@ test.describe('trier une liste de comptage', () => {
     ).toHaveAttribute('href', '/ecarts-n2');
 
     await page
-      .getByRole('link', { name: 'Aller à « Liste des écarts → Liste de comptage »' })
+      .getByRole('link', { name: 'Aller à « Liste des écarts → Liste de comptage N°2 »' })
       .click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByTestId('zone-depot')).toBeVisible();

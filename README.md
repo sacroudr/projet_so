@@ -8,7 +8,7 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≤ 5 ou |Mont. Ecart| ≤ 150 €, seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
+- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage N°2 » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≤ 5 ou |Mont. Ecart| ≤ 150 €, seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
 - **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2), `../docs/demande3-requirements.md` (demande 3) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack

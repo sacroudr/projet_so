@@ -205,7 +205,7 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
   });
 
   it('libellés des onglets', () => {
-    expect(OUTILS.ecarts.libelle).toBe('Liste des écarts → Liste de comptage');
+    expect(OUTILS.ecarts.libelle).toBe('Liste des écarts → Liste de comptage N°2');
     expect(OUTILS.triListe.libelle).toBe('Trier la liste des pièces non comptées');
     expect(OUTILS.triListe.href).toBe('/tri-liste');
     expect(OUTILS.ecartsN2.libelle).toBe('Liste des écarts N°2 → Liste de comptage N°3');
@@ -225,7 +225,7 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
 
   it('navbar étroite : chaque libellé sur deux lignes, coupé après « → » ou au plus équilibré', () => {
     expect(ORDRE_OUTILS.map((outil) => decouperLibelle(OUTILS[outil].libelle))).toEqual([
-      ['Liste des écarts →', 'Liste de comptage'],
+      ['Liste des écarts →', 'Liste de comptage N°2'],
       ['Trier la liste des', 'pièces non comptées'],
       ['Liste des écarts N°2 →', 'Liste de comptage N°3'],
     ]);

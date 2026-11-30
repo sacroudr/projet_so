@@ -54,7 +54,7 @@ export type DocumentDbs = 'etatEcarts' | 'listeComptage';
  */
 export const RENVOIS: Readonly<Record<DocumentDbs, string>> = {
   etatEcarts:
-    'C’est un état « Ecarts d’inventaire » : pour préparer la liste des articles à recompter, utiliser l’onglet « Liste des écarts → Liste de comptage » ou, après un 2ᵉ comptage, l’onglet « Liste des écarts N°2 → Liste de comptage N°3 ».',
+    'C’est un état « Ecarts d’inventaire » : pour préparer la liste des articles à recompter, utiliser l’onglet « Liste des écarts → Liste de comptage N°2 » ou, après un 2ᵉ comptage, l’onglet « Liste des écarts N°2 → Liste de comptage N°3 ».',
   listeComptage:
     'C’est une « Liste de comptage » : pour la trier par casier, utiliser l’onglet « Trier la liste des pièces non comptées ».',
 };

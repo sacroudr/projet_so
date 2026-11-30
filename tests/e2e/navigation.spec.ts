@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { capturer, surveiller, type Surveillance } from './outils';
 
-const ECARTS = 'Liste des écarts → Liste de comptage';
+const ECARTS = 'Liste des écarts → Liste de comptage N°2';
 const TRI = 'Trier la liste des pièces non comptées';
 const N3 = 'Liste des écarts N°2 → Liste de comptage N°3';
 const ONGLETS = [ECARTS, TRI, N3];
@@ -96,7 +96,7 @@ test.describe('barre de navigation', () => {
     await verifierActif(page, ECARTS);
   });
 
-  test('libellés longs : jamais tronqués ni superposés, 2 lignes sous 1536 px, 1 au-delà, de 1024 px à 4K', async ({
+  test('libellés longs : jamais tronqués ni superposés, 2 lignes sous 2560 px, 1 au-delà, de 1024 px à 4K', async ({
     page,
   }) => {
     const LARGEURS: readonly [number, number][] = [
@@ -104,8 +104,9 @@ test.describe('barre de navigation', () => {
       [1280, 2],
       [1440, 2],
       [1535, 2],
-      [1536, 1],
-      [1920, 1],
+      [1536, 2],
+      [1920, 2],
+      [2559, 2],
       [2560, 1],
       [3840, 1],
     ];

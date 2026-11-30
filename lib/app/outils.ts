@@ -30,7 +30,7 @@ export interface DescriptionOutil {
 export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   ecarts: {
     href: '/',
-    libelle: 'Liste des écarts → Liste de comptage',
+    libelle: 'Liste des écarts → Liste de comptage N°2',
     icone: 'ecarts',
     rubrique: 'Écarts d’inventaire',
     description: 'Préparer la liste des articles à recompter depuis un état des écarts.',

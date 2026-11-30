@@ -19,7 +19,7 @@ import logoGueudet from '@/public/brand/gueudet-logo.png';
 const HAUTEUR_LOGO = 40;
 
 /**
- * Libellé d'un onglet. Sous 1536 px de large (variante `2xl`), trois onglets ne tiennent pas
+ * Libellé d'un onglet. Sous 2560 px de large (variante `min-[2560px]`), trois onglets ne tiennent pas
  * sur une ligne : chaque libellé est alors imprimé sur deux lignes fixes (decouperLibelle :
  * après « → », sinon au mot le plus équilibré), jamais tronqué, l'onglet prenant exactement la
  * largeur de sa plus longue ligne. Au-delà, une seule ligne. L'espace entre les deux moitiés
@@ -29,8 +29,8 @@ function LibelleOnglet({ libelle }: { libelle: string }) {
   const [premiere, seconde] = decouperLibelle(libelle);
   return (
     <span data-libelle-etape="">
-      <span className="block whitespace-nowrap 2xl:inline">{premiere}</span>{' '}
-      <span className="block whitespace-nowrap 2xl:inline">{seconde}</span>
+      <span className="block whitespace-nowrap min-[2560px]:inline">{premiere}</span>{' '}
+      <span className="block whitespace-nowrap min-[2560px]:inline">{seconde}</span>
     </span>
   );
 }
@@ -63,7 +63,7 @@ function ConnecteurEtapes() {
     <span
       aria-hidden="true"
       data-connecteur-etapes=""
-      className="mx-1 h-px w-4 shrink-0 rounded-full bg-fg-subtle/35 2xl:w-5"
+      className="mx-1 h-px w-4 shrink-0 rounded-full bg-fg-subtle/35 min-[2560px]:w-5"
     />
   );
 }
