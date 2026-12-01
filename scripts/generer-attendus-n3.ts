@@ -41,11 +41,8 @@ for (const nom of EXEMPLES) {
         ecart: formaterCentimes(l.ecartCentiemes),
         montantEcart: montant(l.montantEcartCentimes),
       })),
-    // Lignes imprimées, dans l'ordre : référence | casier | Qté compt | Mont. Ecart.
-    lignes: lignes.map(
-      (l) =>
-        `${l.reference} | ${l.casier} | ${formaterCentimes(l.qteComptCentiemes)} | ${montant(l.montantEcartCentimes)}`,
-    ),
+    // Lignes imprimées, dans l'ordre : référence | casier | Mont. Ecart (plus de Qté compt depuis le 01/12/2026).
+    lignes: lignes.map((l) => `${l.reference} | ${l.casier} | ${montant(l.montantEcartCentimes)}`),
   };
   console.log(
     `${nom} : ${lecture.lignes.length} → ${lignes.length} retenus, ${nbEcartees} écartés`,

@@ -92,7 +92,7 @@ function cellule(page: PageTexte, index: number, cle: string): string {
 }
 
 /**
- * Rangées imprimées de toutes les pages : « référence | Qté compt | Mont. Ecart » (le casier,
+ * Rangées imprimées de toutes les pages : « référence | Mont. Ecart » (le casier,
  * coupé à la largeur de colonne comme en demande 1, n'est pas comparé ici).
  */
 function rangeesImprimees(pages: readonly PageTexte[]): string[] {
@@ -101,7 +101,7 @@ function rangeesImprimees(pages: readonly PageTexte[]): string[] {
     for (let i = 0; i < TABLEAU.lignes.nombre; i++) {
       const reference = cellule(page, i, 'reference');
       if (reference === '') break;
-      const cles = ['qteCompt', 'montantEcart'];
+      const cles = ['montantEcart'];
       rangees.push([reference, ...cles.map((cle) => cellule(page, i, cle))].join(' | '));
     }
   }
@@ -153,7 +153,7 @@ describe('chiffres attendus (demande3-requirements.md §3)', () => {
   });
 
   it('exemple3 : seul A0007796 (15 / 124,65) est affiché, 330058 (-1 / -10,60) écarté', () => {
-    expect(attendus.exemple3.lignes).toEqual(['A0007796 |  | 14,00 | 124,65']);
+    expect(attendus.exemple3.lignes).toEqual(['A0007796 |  | 124,65']);
     expect(attendus.exemple3.ecartes).toContainEqual({
       reference: '330058',
       ecart: '-1,00',
@@ -173,8 +173,8 @@ describe('chiffres attendus (demande3-requirements.md §3)', () => {
     expect(listes[nom].nomFichier).toBe(attendu.nomFichier);
     // Le PDF imprime exactement ces lignes, dans cet ordre, avec ces valeurs.
     const sansCasier = attendu.lignes.map((ligne) => {
-      const [reference, , qte, montant] = ligne.split(' | ');
-      return [reference, qte, montant].join(' | ');
+      const [reference, , montant] = ligne.split(' | ');
+      return [reference, montant].join(' | ');
     });
     expect(rangeesImprimees(pagesListes[nom])).toEqual(sansCasier);
   });
@@ -266,7 +266,7 @@ describe('traitement de la page 3 (lecture identique à la page 1)', () => {
 describe('PDF de la liste N°3', () => {
   const yIntitules = PAGE.hauteur - TABLEAU.enTete.yTexte;
 
-  it('intitulés : … Qté compt | Comptag | Mont. Ecart, sans PMP (D3-07)', () => {
+  it('intitulés : … Casier | Comptag | Mont. Ecart, sans Qté compt ni PMP (D3-07)', () => {
     for (const page of pagesListes.exemple1) {
       const intitules = page.elements
         .filter((e) => Math.abs(e.y - yIntitules) < TOLERANCE_Y)
@@ -278,11 +278,11 @@ describe('PDF de la liste N°3', () => {
         'Référence',
         'Désignation',
         'Casier',
-        'Qté compt',
         'Comptag',
         'Mont. Ecart',
       ]);
       expect(page.elements.map((e) => e.texte.trim())).not.toContain('PMP');
+      expect(page.elements.map((e) => e.texte.trim())).not.toContain('Qté compt');
     }
   });
 
@@ -303,17 +303,13 @@ describe('PDF de la liste N°3', () => {
     expect(montants.map((m) => m.texte.trim())).toContain('-279,40');
   });
 
-  it('Comptag vide, Qté compt remplie, « Comptage n° » sans numéro (D3-08)', () => {
+  it('Comptag vide, « Comptage n° » sans numéro (D3-08)', () => {
     for (const page of pagesListes.exemple2) {
       const basTableau = PAGE.hauteur - yBasLigne(TABLEAU.lignes.nombre - 1);
       const lignes = page.elements.filter(
         (e) => e.y > yIntitules + TOLERANCE_Y && e.y < basTableau,
       );
       expect(lignes.filter((e) => dansColonne(e, 'comptage'))).toEqual([]);
-      for (let i = 0; i < TABLEAU.lignes.nombre; i++) {
-        if (cellule(page, i, 'reference') === '') break;
-        expect(cellule(page, i, 'qteCompt')).toMatch(/^-?\d[\d ]*,\d\d$/);
-      }
       expect(page.elements.some((e) => e.texte.trim() === 'Comptage n°')).toBe(true);
       expect(page.elements.some((e) => e.texte.trim() === 'LISTE DE COMPTAGE')).toBe(true);
     }

@@ -165,7 +165,6 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
       'Référence',
       'Désignation',
       'Casier',
-      'Qté compt',
       'Mont. Ecart',
     ]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1100);

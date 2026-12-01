@@ -24,7 +24,6 @@ const COLONNES: readonly ColonneApercu<LigneComptageN3>[] = [
   { intitule: 'Référence', valeur: (l) => l.reference, accent: true },
   { intitule: 'Désignation', valeur: (l) => l.designation },
   { intitule: 'Casier', valeur: (l) => l.casier },
-  { intitule: 'Qté compt', valeur: (l) => formaterCentimes(l.qteComptCentiemes), numerique: true },
   {
     intitule: 'Mont. Ecart',
     // Vide dans DBS (PMP 0,00) → vide ici aussi, comme sur la liste imprimée (gros écarts).

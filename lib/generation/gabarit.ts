@@ -455,14 +455,16 @@ export const JEU_ECARTS: JeuColonnes = {
 };
 
 /**
- * Demande 3 (D3-07) : grille DBS à 8 colonnes (COLONNES, Qté compt comprise — la demande 1
- * l'a retirée le 30/11/2026, pas la N°3), la dernière (« PMP ») devenant « Mont. Ecart » à la
- * même position, même largeur et même alignement à droite.
+ * Demande 3 (D3-07) : même grille que la demande 1 (JEU_ECARTS, sans Qté compt depuis la
+ * décision du 01/12/2026), la dernière colonne (« PMP ») devenant « Mont. Ecart » à la même
+ * position, même largeur et même alignement à droite.
  * L'intitulé (Arimo Bold 8 pt ≈ 43,6 pt) tient dans les 16 mm (45,35 pt) de la colonne.
  */
 export const JEU_N3: JeuColonnes = {
-  bornes: BORNES_COLONNES,
-  colonnes: [...COLONNES.slice(0, 7), colonneDroite(7, 'montantEcart', 'Mont. Ecart', X_FIN_PRIX)],
+  bornes: JEU_ECARTS.bornes,
+  colonnes: JEU_ECARTS.colonnes.map((colonne) =>
+    colonne.cle === 'pmp' ? { ...colonne, cle: 'montantEcart', intitule: 'Mont. Ecart' } : colonne,
+  ),
 };
 
 /**
