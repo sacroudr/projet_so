@@ -1,4 +1,4 @@
-import { preparerLignesN3 } from '../domain/filtreN3';
+import { preparerLignesN3, valeurEcartsN3 } from '../domain/filtreN3';
 import { extraireSite } from '../domain/site';
 import type { LigneComptageN3, ResultatLecture } from '../domain/types';
 import { lireEcarts } from '../extraction/lireEcarts';
@@ -24,6 +24,8 @@ import {
  */
 
 export interface RecapitulatifN3 extends Omit<Recapitulatif, 'valeurEcartsCentimes'> {
+  /** Somme des Mont. Ecart des articles retenus (calculée, ≠ valeur DBS de l'état complet). */
+  valeurEcartsCentimes: number;
   /** Articles de l'état exclus par le filtre (|Ecart| < 5 et |Mont. Ecart| < 100 €). */
   nbEcartes: number;
   /** Articles lus dans l'état (retenus + écartés). */
@@ -68,8 +70,9 @@ export function analyserLectureN3(lecture: ResultatLecture): ResultatTraitementN
       nbEcartes: nbEcartees,
       nbArticlesEtat: lecture.lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      // Pas de rangée « Valeur des écarts » (D3-09) : une zone par feuille, sans page de plus.
-      nbPages: nbPagesSortie(lignes),
+      // Rangée « Valeur des écarts » (articles retenus) sous la dernière zone.
+      nbPages: nbPagesSortie(lignes, true),
+      valeurEcartsCentimes: valeurEcartsN3(lignes),
       dateInventaire: lecture.entete.dateInventaire,
       site: extraireSite(lecture.entete.piedGauche),
     },

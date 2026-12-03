@@ -95,12 +95,14 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
       'Conditions : Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -100 € ou ≥ 100 €.',
     );
     await expect(page.getByTestId('site')).toHaveText('AMIENS - DURY');
-    await expect(page.getByTestId('valeur-ecarts')).toHaveCount(0);
+    // Valeur des écarts des 193 articles retenus (calculée), pas la valeur DBS (-37 087,00).
+    await expect(page.getByTestId('valeur-ecarts')).toHaveText('-32 398,38');
+    await expect(page.getByTestId('apercu-valeur-ecarts')).toContainText('-32 398,38');
 
-    // Aperçu : Mont. Ecart à la place du PMP, pas de pied « Valeur des écarts ».
+    // Aperçu : Mont. Ecart à la place du PMP, pied « Valeur des écarts » des articles retenus.
     await expect(apercu(page).getByRole('columnheader', { name: 'Mont. Ecart' })).toBeVisible();
     await expect(apercu(page).getByRole('columnheader', { name: 'PMP' })).toHaveCount(0);
-    await expect(apercu(page).locator('tfoot')).toHaveCount(0);
+    await expect(apercu(page).locator('tfoot')).toHaveCount(1);
     await expect(lignesApercu(page)).toHaveCount(193);
     await expect(apercu(page).getByTestId('repere-page')).toHaveText([
       'Page 1 · Sans casier',

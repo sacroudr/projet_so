@@ -70,6 +70,15 @@ export function preparerLignesN3(lignes: readonly LigneEcart[]): {
   return { lignes: trierLignes(retenues.map(versLigneComptageN3)), nbEcartees: ecartees.length };
 }
 
+/**
+ * Valeur des écarts de la liste N°3 (décision du 03/12/2026) : somme des Mont. Ecart des seuls
+ * articles RETENUS, calculée par l'outil (≠ « Valeur des écarts » imprimée par DBS, qui porte sur
+ * tout l'état). Un Mont. Ecart vide (PMP 0,00) compte pour 0. En centimes entiers.
+ */
+export function valeurEcartsN3(lignes: readonly { montantEcartCentimes: number | null }[]): number {
+  return lignes.reduce((somme, ligne) => somme + (ligne.montantEcartCentimes ?? 0), 0);
+}
+
 /** Rappel des conditions en une ligne : « Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -100 € ou ≥ 100 € ». */
 export const RAPPEL_CONDITIONS_N3 =
   `Écart ≤ -${SEUIL_ECART} ou ≥ ${SEUIL_ECART}, ` +

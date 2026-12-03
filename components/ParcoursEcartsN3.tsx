@@ -11,6 +11,7 @@ import type { LigneComptageN3 } from '@/lib/domain/types';
 import { formaterCentimes } from '@/lib/extraction/nombres';
 import { Apercu, type ColonneApercu } from './Apercu';
 import { Parcours, type ConfigParcours } from './Parcours';
+import { piedValeurEcarts } from './ParcoursEcarts';
 
 type DonneesN3 = Omit<
   Extract<ResultatTraitementN3, { statut: 'succes' }>,
@@ -59,18 +60,27 @@ const CONFIG: ConfigParcours<DonneesN3> = {
       tuile: 'filtre',
       apresArticles: true,
     },
+    {
+      // Somme des Mont. Ecart des articles retenus (calculée par l'outil, pas la valeur DBS).
+      terme: 'Valeur des écarts',
+      valeur: formaterCentimes(recapitulatif.valeurEcartsCentimes),
+      testId: 'valeur-ecarts',
+      numerique: true,
+      tuile: 'valeur',
+    },
   ],
   actions: ({ lecture }) => ({
     generer: () => genererListeN3(lecture, { dateGeneration: new Date() }),
     titreDocument: titreListeN3(lecture.entete),
     libelleTelecharger: 'Télécharger la liste de comptage N°3',
   }),
-  apercu: ({ lignes }) => (
+  apercu: ({ lignes, recapitulatif }) => (
     <Apercu
       lignes={lignes}
       colonnes={COLONNES}
       libelle="Aperçu de la liste de comptage N°3"
       legende="Articles retenus, triés comme sur la liste imprimée : sans casier en tête, puis par casier et référence."
+      pied={piedValeurEcarts(recapitulatif.valeurEcartsCentimes)}
     />
   ),
 };

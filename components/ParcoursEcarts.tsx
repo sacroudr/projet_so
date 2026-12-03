@@ -34,7 +34,7 @@ function dateAffichee(recapitulatif: Pick<Recapitulatif, 'dateInventaire'>): str
 }
 
 /** « Valeur des écarts » en pied de tableau, comme sous la dernière ligne de la liste (RG-17). */
-function piedValeurEcarts(valeurCentimes: number | null) {
+export function piedValeurEcarts(valeurCentimes: number | null) {
   if (valeurCentimes === null) return undefined;
   return function Pied({ nbColonnes, rang }: DispositionPied) {
     const nbColonnesAvant = rang(COLONNE_LIBELLE_TOTAL);

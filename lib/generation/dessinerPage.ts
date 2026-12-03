@@ -510,10 +510,10 @@ export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: Pol
   );
 }
 
-/** Page de la liste de comptage N°3 (demande 3, JEU_N3) : jamais de rangée « Valeur des écarts » (D3-09). */
+/** Page de la liste de comptage N°3 (demande 3, JEU_N3) ; rangée « Valeur des écarts » des articles retenus sur la dernière feuille (D3-09). */
 export function dessinerPageN3(
   page: PDFPage,
-  contexte: Omit<ContextePage, 'lignes' | 'valeurEcartsCentimes'> & {
+  contexte: Omit<ContextePage, 'lignes'> & {
     lignes: readonly LigneComptageN3[];
   },
   polices: PolicesDessin,
@@ -532,6 +532,8 @@ export function dessinerPageN3(
       jeu: JEU_N3,
       lignes: contexte.lignes,
       texteCellule: texteCelluleN3,
+      // Total des articles retenus (calculé, voir valeurEcartsN3), sur la dernière feuille.
+      valeurEcartsCentimes: contexte.valeurEcartsCentimes,
     },
     polices,
   );

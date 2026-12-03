@@ -14,6 +14,7 @@ import type { FichierDepose } from '@/lib/app/traiterFichier';
 import {
   estRetenuN3,
   preparerLignesN3,
+  valeurEcartsN3,
   respecteConditionEcart,
   respecteConditionMontant,
 } from '@/lib/domain/filtreN3';
@@ -361,11 +362,20 @@ describe('PDF de la liste N°3', () => {
     }
   });
 
-  it('jamais de rangée « Valeur des écarts » (D3-09), une zone par feuille, 40 lignes au plus', () => {
+  it('« Valeur des écarts » des articles retenus sur la dernière feuille seulement (D3-09), une zone par feuille, 40 lignes au plus', () => {
+    // Somme des Mont. Ecart des seuls articles retenus (calculée), pas la valeur DBS de l'état.
+    const totaux = { exemple1: '-32 398,38', exemple2: '-3 596,10', exemple3: '-8,35' } as const;
     for (const nom of EXEMPLES) {
-      for (const page of pagesListes[nom]) {
-        expect(page.elements.some((e) => e.texte.includes(VALEUR_ECARTS.libelle))).toBe(false);
-      }
+      const pages = pagesListes[nom];
+      pages.forEach((page, index) => {
+        const derniere = index === pages.length - 1;
+        const textes = page.elements.map((e) => e.texte.trim());
+        expect(textes.includes(VALEUR_ECARTS.libelle), `${nom} p.${index + 1}`).toBe(derniere);
+        if (derniere) expect(textes).toContain(totaux[nom]);
+      });
+      expect(valeurEcartsN3(preparerLignesN3(lectures[nom].lignes).lignes)).toBe(
+        Math.round(Number(totaux[nom].replace(/ /g, '').replace(',', '.')) * 100),
+      );
     }
     // exemple1 : sans casier 83 = 40 + 40 + 3, puis B, D, E, G, V, W (1 feuille chacune), Z 60 = 40 + 20.
     expect(pagesListes.exemple1).toHaveLength(11);
@@ -411,7 +421,7 @@ describe('PDF de la liste N°3', () => {
     },
   );
 
-  it('40 articles retenus = 1 page exactement (pas de 2ᵉ page pour une rangée total)', async () => {
+  it('40 articles retenus sur une feuille pleine : la « Valeur des écarts » passe sur une 2ᵉ feuille de la même zone', async () => {
     const gros = (n: number) =>
       article(n, {
         qteTheo: '4,00',
@@ -427,10 +437,14 @@ describe('PDF de la liste N°3', () => {
       polices,
     });
     expect(liste.nbArticles).toBe(TABLEAU.lignes.nombre);
-    expect(liste.nbPages).toBe(1);
+    expect(liste.nbPages).toBe(2);
     const pages = await chargerDonnees(liste.octets);
-    expect(pages).toHaveLength(1);
+    expect(pages).toHaveLength(2);
     expect(rangeesImprimees(pages)).toHaveLength(TABLEAU.lignes.nombre);
+    // 40 × 160,00 = 6 400,00, calculé sur les articles retenus.
+    const textes2 = pages[1]?.elements.map((e) => e.texte.trim()) ?? [];
+    expect(textes2).toContain(VALEUR_ECARTS.libelle);
+    expect(textes2).toContain('6 400,00');
   }, 30_000);
 
   it.each([
