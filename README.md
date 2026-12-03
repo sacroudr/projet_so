@@ -1,14 +1,14 @@
 # Liste de comptage
 
-> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2), ou prépare la liste de comptage N°3 à partir de l'état des écarts du 2ᵉ comptage, limitée aux petits écarts (page `/ecarts-n2`, demande 3).
+> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2), ou prépare la liste de comptage N°3 à partir de l'état des écarts du 2ᵉ comptage, limitée aux gros écarts (page `/ecarts-n2`, demande 3).
 
 ## Overview
 
-L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, trie les articles comme DBS (sans casier en tête, puis par casier et référence) et produit un PDF A4 au gabarit DBS, à télécharger ou à imprimer.
+L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, trie les articles comme DBS (sans casier en tête, puis par casier et référence) et produit un PDF A4 au gabarit DBS, à télécharger ou à imprimer. Depuis le 03/12/2026, les trois listes sont paginées **une feuille par zone** (zone = 1re lettre du casier, « Sans casier » à part et en premier, « Zone X » imprimé sur chaque feuille, 40 lignes au plus par feuille) : `lib/domain/zone.ts`, `lib/generation/pagination.ts` (`paginerParZone`, source unique du PDF, du récapitulatif et des repères de l'aperçu).
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage N°2 » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≥ 5 ou |Mont. Ecart| ≥ 150 €, seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
+- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage N°2 » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≥ 5 ou |Mont. Ecart| ≥ 100 € (150 € jusqu'au 03/12/2026), seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
 - **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2), `../docs/demande3-requirements.md` (demande 3) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack
@@ -55,14 +55,14 @@ Aucune variable d'environnement n'est requise : le traitement se fait dans le na
 2. Déposez le PDF « Ecarts d'inventaire » (un seul fichier, 10 Mo maximum, 200 pages maximum).
 3. Vérifiez le récapitulatif et l'aperçu, puis téléchargez ou imprimez la liste (A4, taille réelle).
 
-### Capacité (mesurée le 29/11/2026)
+### Capacité (mesurée le 29/11/2026, sorties recomptées le 03/12/2026 avec une feuille par zone)
 
 Un document de **100 pages** passe sans difficulté dans les deux outils (tests `tests/unit/robustesse-performance.test.ts` et `tests/e2e/capacite.spec.ts`, seuil 15 s) :
 
 | Entrée (100 pages) | Taille | Node : lecture + contrôles + génération | Chromium : dépôt → récapitulatif → téléchargement | Sortie |
 | --- | --- | --- | --- | --- |
-| État « Ecarts d'inventaire », 3 700 articles | 1,10 Mo | ≈ 2,4 s | ≈ 1,5 s + 1,8 s | 93 pages, 3 700 articles |
-| Liste de comptage non triée, 4 000 lignes | 1,13 Mo | ≈ 2,3 s | ≈ 1,5 s + 1,9 s | 100 pages, 4 000 articles |
+| État « Ecarts d'inventaire », 3 700 articles | 1,10 Mo | ≈ 2,3 s | ≈ 1,5 s + 1,8 s | 102 pages (93 avant les zones), 3 700 articles |
+| Liste de comptage non triée, 4 000 lignes | 1,13 Mo | ≈ 2,3 s | ≈ 1,5 s + 1,9 s | 105 pages (100 avant les zones), 4 000 articles |
 
 Limites : 10 Mo, 200 pages, 250 000 morceaux de texte (≈ 280 pages d'un état DBS réel), 60 s de lecture. L'aperçu affiche toutes les lignes (rendu ≈ 0,1 s pour 4 000 lignes, défilement à 60 images/s) : pas de virtualisation nécessaire.
 
@@ -99,10 +99,12 @@ lib/                  logique pure, testable sans navigateur
   app/                traiterFichier.ts (parcours commun + demande 1), traiterListe.ts (demande 2),
                       traiterEcartsN3.ts (demande 3),
                       outils.ts (liste des outils : libellé, chemin, icône, rubrique, description, entrée)
-  domain/             types.ts, mapping.ts, tri.ts, site.ts, filtreN3.ts (seuils et filtre de la demande 3)
+  domain/             types.ts, mapping.ts, tri.ts, site.ts, filtreN3.ts (seuils et filtre de la demande 3),
+                      zone.ts (zone d'un casier : cleZone, libelleZone)
   extraction/         lecture pdf.js : chargerPdf, pages, colonnes (profils), lignes, nombres, lireEcarts, lireListeComptage
   validation/         controles.ts, controlesListe.ts : contrôles de cohérence
   generation/         gabarit.ts (coordonnées et jeux de colonnes DBS), dessinerPage.ts, documentDbs.ts,
+                      pagination.ts (paginerParZone : une zone par feuille, sans pdf-lib),
                       genererListeComptage.ts, genererListeTriee.ts, genererListeComptageN3.ts
   messages.ts         textes d'erreur affichés (français)
   erreurs.ts          classes d'erreur (ErreurLecture, FormatInvalideError)

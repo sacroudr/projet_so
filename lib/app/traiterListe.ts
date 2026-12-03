@@ -80,7 +80,7 @@ export function analyserListe(lecture: ResultatLectureListe): ResultatTraitement
     recapitulatif: {
       nbArticles: lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      nbPages: nbPagesSortie(lignes.length, lecture.entete.totalValorisation !== null),
+      nbPages: nbPagesSortie(lignes, lecture.entete.totalValorisation !== null),
       dateInventaire: lecture.entete.dateInventaire,
       site: extraireSite(lecture.entete.piedGauche),
       numeroListing: lecture.entete.numeroListing,

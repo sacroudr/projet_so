@@ -8,16 +8,16 @@ import { dessinerPageN3 } from './dessinerPage';
 import {
   creerDocumentDbs,
   formaterDateGeneration,
-  paginer,
   type ListeComptage,
   type PolicesListe,
 } from './documentDbs';
+import { paginerParZone } from './pagination';
 import { PAGE } from './gabarit';
 
 /*
  * Demande 3 : état « Ecarts d'inventaire » du 2ᵉ comptage → « Liste de comptage N°3 ».
- * Même gabarit DBS que la demande 1 (en-tête, filtres, cadre de signature, pied, 40 lignes par
- * page), avec Mont. Ecart à la place du PMP et sans rangée « Valeur des écarts » (D3-07 à D3-09).
+ * Même gabarit DBS que la demande 1 (en-tête, filtres, cadre de signature, pied, une zone par
+ * feuille et 40 lignes au plus par feuille), avec Mont. Ecart à la place du PMP et sans rangée « Valeur des écarts » (D3-07 à D3-09).
  */
 
 export interface ParametresGenerationN3 {
@@ -39,11 +39,11 @@ export async function genererListeComptageN3(
     polices,
   );
   const dateAffichee = formaterDateGeneration(dateGeneration);
-  paginer(lignes).forEach((lignesPage, index) => {
+  paginerParZone(lignes).forEach(({ zone, lignes: lignesPage }, index) => {
     const page = document.addPage([PAGE.largeur, PAGE.hauteur]);
     dessinerPageN3(
       page,
-      { numeroPage: index + 1, entete, dateGeneration: dateAffichee, lignes: lignesPage },
+      { numeroPage: index + 1, entete, dateGeneration: dateAffichee, lignes: lignesPage, zone },
       policesDessin,
     );
   });
@@ -81,6 +81,6 @@ export async function construireListeComptageN3(
     nomFichier: nomFichierListeN3(resultat.entete),
     nbArticles: lignes.length,
     nbEcartes: nbEcartees,
-    nbPages: paginer(lignes).length,
+    nbPages: paginerParZone(lignes).length,
   };
 }

@@ -24,7 +24,7 @@ import {
  */
 
 export interface RecapitulatifN3 extends Omit<Recapitulatif, 'valeurEcartsCentimes'> {
-  /** Articles de l'état exclus par le filtre (|Ecart| > 5 et |Mont. Ecart| > 150 €). */
+  /** Articles de l'état exclus par le filtre (|Ecart| < 5 et |Mont. Ecart| < 100 €). */
   nbEcartes: number;
   /** Articles lus dans l'état (retenus + écartés). */
   nbArticlesEtat: number;
@@ -68,8 +68,8 @@ export function analyserLectureN3(lecture: ResultatLecture): ResultatTraitementN
       nbEcartes: nbEcartees,
       nbArticlesEtat: lecture.lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      // Pas de rangée « Valeur des écarts » (D3-09) : 40 lignes par page, sans page de plus.
-      nbPages: nbPagesSortie(lignes.length),
+      // Pas de rangée « Valeur des écarts » (D3-09) : une zone par feuille, sans page de plus.
+      nbPages: nbPagesSortie(lignes),
       dateInventaire: lecture.entete.dateInventaire,
       site: extraireSite(lecture.entete.piedGauche),
     },

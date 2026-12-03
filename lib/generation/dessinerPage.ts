@@ -7,6 +7,7 @@ import type {
   LigneListe,
   RangeeTotalListe,
 } from '../domain/types';
+import { libelleZone } from '../domain/zone';
 import { formaterCentimes, formaterValeurTotal } from '../extraction/nombres';
 import {
   CADRE_COMPTAGE_SIGNATURE,
@@ -70,8 +71,10 @@ export interface ContextePage {
   entete: EnTeteInventaire;
   /** « Le jj/mm/aaaa à hh:mm » (RG-13). */
   dateGeneration: string;
-  /** Lignes de cette page (au plus TABLEAU.lignes.nombre). */
+  /** Lignes de cette page (au plus TABLEAU.lignes.nombre), toutes de la même zone. */
   lignes: readonly LigneComptage[];
+  /** Clé de la zone de la page (paginerParZone), imprimée « Zone X » ; null ou absent : rien. */
+  zone?: string | null;
   /**
    * « Valeur des écarts » à imprimer sous la dernière ligne (dernière page uniquement) ;
    * null ou absent : pas de rangée. La page doit alors compter au plus 39 lignes.
@@ -91,6 +94,12 @@ export interface ModelePage<L> {
   dateInventaire: string;
   /** Texte complet « Comptage n° … ». */
   listing: string;
+  /**
+   * Clé de la zone de la page (décision du 03/12/2026) : « Zone X » ou « Sans casier » imprimé
+   * entre « Comptage n° » et « Page n° ». null ou absent : rien (liste DBS reproduite telle
+   * qu'exportée, liste vide).
+   */
+  zone?: string | null;
   /** Lignes du bloc des filtres (au plus FILTRES.lignes.length). */
   filtres: readonly string[];
   piedGauche: string;
@@ -170,6 +179,8 @@ function dessinerEnTete<L>(page: PDFPage, modele: ModelePage<L>, polices: Police
   ecrire(page, modele.dateInventaire, ENTETE.inventaire.position, polices);
   ecrire(page, modele.listing, ENTETE.listing.position, polices);
   ecrire(page, `${ENTETE.page.prefixe}${modele.numeroPage}`, ENTETE.page.position, polices);
+  const zone = modele.zone ?? null;
+  if (zone !== null) ecrire(page, libelleZone(zone), ENTETE.zone.position, polices);
 }
 
 function dessinerFiltres(page: PDFPage, filtres: readonly string[], polices: PolicesDessin): void {
@@ -486,6 +497,7 @@ export function dessinerPage(page: PDFPage, contexte: ContextePage, polices: Pol
       dateInventaire: contexte.entete.dateInventaire,
       // RG-11 : numéro de listing laissé vide, complété au stylo.
       listing: ENTETE.listing.texte,
+      zone: contexte.zone,
       filtres: FILTRES_ECARTS,
       piedGauche: contexte.entete.piedGauche,
       piedDroit: contexte.entete.piedDroit,
@@ -513,6 +525,7 @@ export function dessinerPageN3(
       dateGeneration: contexte.dateGeneration,
       dateInventaire: contexte.entete.dateInventaire,
       listing: ENTETE.listing.texte,
+      zone: contexte.zone,
       filtres: FILTRES_ECARTS,
       piedGauche: contexte.entete.piedGauche,
       piedDroit: contexte.entete.piedDroit,
@@ -532,6 +545,8 @@ export interface ContextePageListe {
   /** Filtres imprimés (la liste triée remplace la 1re ligne, voir filtresListeTriee). */
   filtres: readonly string[];
   lignes: readonly LigneListe[];
+  /** Clé de la zone de la page (liste triée) ; absent pour une liste reproduite telle que DBS l'exporte. */
+  zone?: string | null;
   /** Rangée « Total valorisation » à imprimer sous les lignes (dernière page seulement). */
   totalValorisation?: RangeeTotalListe | null;
   /**
@@ -576,6 +591,7 @@ export function dessinerPageListe(
       dateGeneration: contexte.dateGeneration,
       dateInventaire: contexte.entete.dateInventaire,
       listing: contexte.texteListing ?? texteListing(contexte.entete.numeroListing),
+      zone: contexte.zone,
       filtres: contexte.filtres,
       piedGauche: contexte.entete.piedGauche,
       piedDroit: contexte.entete.piedDroit,

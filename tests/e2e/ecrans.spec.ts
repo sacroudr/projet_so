@@ -51,7 +51,7 @@ const OUTILS: readonly Outil[] = [
     libelleApercu: 'Aperçu de la liste de comptage',
     attendreSucces: (page) =>
       expect(page.getByTestId('recapitulatif')).toHaveText(
-        '646 articles · 202 sans casier · 17 pages',
+        '646 articles · 202 sans casier · 24 pages',
         { timeout: 20_000 },
       ),
   },
@@ -73,7 +73,7 @@ interface MesuresApercu {
 }
 
 /**
- * Compte les lignes de données entièrement visibles entre le bas de l'en-tête collant et le
+ * Compte les rangées (articles et repères de page) entièrement visibles entre le bas de l'en-tête collant et le
  * premier des bords suivants : bas de l'écran, bas de la carte, haut du pied collant.
  */
 function mesurerApercu(region: HTMLElement): MesuresApercu {
@@ -84,7 +84,9 @@ function mesurerApercu(region: HTMLElement): MesuresApercu {
   const carte = region.getBoundingClientRect();
   const haut = entete?.bottom ?? carte.top;
   const bas = Math.min(window.innerHeight, carte.bottom, pied?.top ?? Infinity);
-  const lignes = [...region.querySelectorAll('tbody tr:not([aria-hidden="true"])')];
+  // Rangées du corps : articles et repères « Page n · Zone X » (une rangée chacun ; depuis le
+  // 03/12/2026, une zone par feuille multiplie les repères, qui occupent eux aussi la place).
+  const lignes = [...region.querySelectorAll('tbody tr')];
   const lignesVisibles = lignes.filter((ligne) => {
     const r = ligne.getBoundingClientRect();
     return r.top >= haut - 0.5 && r.bottom <= bas + 0.5;

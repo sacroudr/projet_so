@@ -172,6 +172,20 @@ export const ENTETE = {
       graisse: 'grasse',
     },
   },
+  /**
+   * « Zone B » / « Sans casier » (décision du 03/12/2026, absent du modèle DBS) : sur la ligne
+   * de « Comptage n° » et « Page n° », centré sur la page (axe du titre et de l'inventaire),
+   * dans la police et la taille de « Page n° ».
+   */
+  zone: {
+    position: {
+      x: CENTRE_PAGE,
+      y: 743.11,
+      alignement: 'centre',
+      taille: TAILLES_POLICE.entete,
+      graisse: 'grasse',
+    },
+  },
 } as const satisfies Record<
   string,
   { texte?: string; prefixe?: string; position: PositionTexte } | Rectangle

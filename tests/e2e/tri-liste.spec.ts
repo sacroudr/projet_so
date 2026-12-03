@@ -1,6 +1,7 @@
 /**
  * Demande 2 — page « Trier la liste des pièces non comptées » : parcours complet sur la petite liste
- * mélangée (2 pages, fabriquée à partir du modèle DBS), liste complète de 28 pages, dépôts
+ * mélangée (2 pages, fabriquée à partir du modèle DBS ; 6 feuilles en sortie, une par zone), liste
+ * complète de 28 pages (34 feuilles en sortie), dépôts
  * croisés (mauvais fichier sur chaque page, avec renvoi vers le bon onglet), ligne illisible,
  * aucun envoi réseau ; premier VRAI export non trié (SECLIN, colonne PMP, filtres vides, Total
  * valorisation). Captures relues : ../sorties/apercus/ui-tri-*.png.
@@ -13,7 +14,7 @@ import { PDFDocument } from 'pdf-lib';
 import type { EnTeteListe, LigneListe } from '../../lib/domain/types';
 import { chargerPdf } from '../../lib/extraction/chargerPdf';
 import { chargeurNode } from '../../lib/extraction/pdfjsNode';
-import { JEU_MODELE_DBS } from '../../lib/generation/gabarit';
+import { JEU_MODELE_DBS, JEU_TRI } from '../../lib/generation/gabarit';
 import { genererListeDbs } from '../../lib/generation/genererListeTriee';
 import { MESSAGES, RENVOIS } from '../../lib/messages';
 import {
@@ -22,6 +23,7 @@ import {
   deposerParGlisser,
   recommencer,
   surveiller,
+  verifierFeuillesParZone,
   type Surveillance,
 } from './outils';
 
@@ -49,7 +51,7 @@ test.describe('trier une liste de comptage', () => {
     await deposerParGlisser(page, 'liste_melangee_2p.pdf');
     await expect(page.getByRole('heading', { name: 'Liste triée prête' })).toBeFocused();
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '60 articles · 5 sans casier · 2 pages',
+      '60 articles · 5 sans casier · 6 pages',
     );
     await expect(page.getByRole('status')).toContainText('Liste prête : 60 articles');
     await expect(page.getByTestId('date-inventaire')).toHaveText('20/11/2026 à 17:14');
@@ -72,7 +74,14 @@ test.describe('trier une liste de comptage', () => {
     // 5 sans casier en tête, puis le casier « 0 », puis A02A00…
     for (let i = 0; i < 5; i++) await expect(lignes.nth(i).locator('td').nth(5)).toHaveText('');
     await expect(lignes.nth(5).locator('td').nth(5)).toHaveText('0');
-    await expect(tableau.getByText('Page 2')).toBeVisible();
+    await expect(tableau.getByTestId('repere-page')).toHaveText([
+      'Page 1 · Sans casier',
+      'Page 2 · Zone 0',
+      'Page 3 · Zone A',
+      'Page 4 · Zone B',
+      'Page 5 · Zone V',
+      'Page 6 · Zone Z',
+    ]);
     await expect(lignes.filter({ hasText: 'A0020348' }).locator('td').nth(7)).toHaveText(
       '1 374,80',
     );
@@ -88,7 +97,15 @@ test.describe('trier une liste de comptage', () => {
     const octets = readFileSync(await telechargement.path());
     expect(octets.subarray(0, 5).toString('latin1')).toBe('%PDF-');
     const document = await PDFDocument.load(octets, { updateMetadata: false });
-    expect(document.getPageCount()).toBe(2);
+    expect(document.getPageCount()).toBe(6);
+    await verifierFeuillesParZone(new Uint8Array(octets), JEU_TRI, [
+      'Sans casier:5',
+      'Zone 0:1',
+      'Zone A:23',
+      'Zone B:2',
+      'Zone V:6',
+      'Zone Z:23',
+    ]);
     expect(document.getTitle()).toBe('liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON');
     await expect(page.getByRole('button', { name: 'Imprimer' })).toBeEnabled();
 
@@ -102,7 +119,7 @@ test.describe('trier une liste de comptage', () => {
     await deposerParGlisser(page, 'liste_reelle_non_triee.pdf');
     await expect(page.getByRole('heading', { name: 'Liste triée prête' })).toBeFocused();
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '75 articles · 1 sans casier · 2 pages',
+      '75 articles · 1 sans casier · 7 pages',
     );
     await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:38');
     await expect(page.getByTestId('site')).toHaveText('SECLIN');
@@ -144,7 +161,16 @@ test.describe('trier une liste de comptage', () => {
     expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_triee_SECLIN.pdf');
     const octets = new Uint8Array(readFileSync(await telechargement.path()));
     const pages = await chargerPdf(octets, { chargeur: chargeurNode });
-    expect(pages).toHaveLength(2);
+    expect(pages).toHaveLength(7);
+    await verifierFeuillesParZone(octets, JEU_TRI, [
+      'Sans casier:1',
+      'Zone A:3',
+      'Zone C:17',
+      'Zone D:4',
+      'Zone V:17',
+      'Zone X:1',
+      'Zone Z:32',
+    ]);
     for (const pageSortie of pages) {
       const textes = pageSortie.elements.map((e) => e.texte);
       expect(textes).toContain('PMP');
@@ -154,18 +180,20 @@ test.describe('trier une liste de comptage', () => {
       expect(textes).toContain('Tri par casier et référence');
       expect(textes).toContain('JACQUELINE SAS - 11 - SECLIN - ALEXANDRE JULIENNE');
     }
-    expect(pages[0]?.elements.map((e) => e.texte)).not.toContain('Total valorisation');
-    expect(pages[1]?.elements.map((e) => e.texte)).toEqual(
+    for (const pageSortie of pages.slice(0, -1)) {
+      expect(pageSortie.elements.map((e) => e.texte)).not.toContain('Total valorisation');
+    }
+    expect(pages.at(-1)?.elements.map((e) => e.texte)).toEqual(
       expect.arrayContaining(['Total valorisation', '15 259,64']),
     );
   });
 
-  test('liste complète mélangée (28 pages) : 1 094 articles triés en moins de 10 s', async ({
+  test('liste complète mélangée (28 pages) : 1 094 articles triés (34 feuilles) en moins de 10 s', async ({
     page,
   }) => {
     await deposerParBouton(page, 'liste_melangee.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '1094 articles · 19 sans casier · 28 pages',
+      '1094 articles · 19 sans casier · 34 pages',
       { timeout: 10_000 },
     );
     await expect(apercu(page).locator('tbody tr:not([aria-hidden])').last()).toContainText(
@@ -211,7 +239,7 @@ test.describe('trier une liste de comptage', () => {
     await expect(page).toHaveURL(/\/tri-liste$/);
     await deposerParBouton(page, 'liste_melangee_2p.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '60 articles · 5 sans casier · 2 pages',
+      '60 articles · 5 sans casier · 6 pages',
     );
   });
 
@@ -254,6 +282,7 @@ test.describe('trier une liste de comptage', () => {
       polices: { regular: police('Arimo-Regular.ttf'), bold: police('Arimo-Bold.ttf') },
       jeu: JEU_MODELE_DBS,
       titre: 'LISTE DE COMPTAGE',
+      parZone: false, // entrée imitant un export DBS : pas de découpage par zone
     });
     await page.locator('input[type="file"]').setInputFiles({
       name: 'liste_fusion.pdf',

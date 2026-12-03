@@ -70,7 +70,7 @@ test.describe('captures du design system', () => {
       await p.goto('/');
       await deposerParBouton(p, 'exemple1.pdf');
       await expect(p.getByTestId('recapitulatif')).toHaveText(
-        '646 articles · 202 sans casier · 17 pages',
+        '646 articles · 202 sans casier · 24 pages',
         { timeout: 20_000 },
       );
     });

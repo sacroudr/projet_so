@@ -24,7 +24,7 @@ import type { ElementTexte, PageTexte } from '@/lib/extraction/elementsTexte';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import { formaterCentimes } from '@/lib/extraction/nombres';
 import { chargeurNode } from '@/lib/extraction/pdfjsNode';
-import { JEU_N3, PAGE, TABLEAU, VALEUR_ECARTS, yBasLigne } from '@/lib/generation/gabarit';
+import { ENTETE, JEU_N3, PAGE, TABLEAU, VALEUR_ECARTS, yBasLigne } from '@/lib/generation/gabarit';
 import {
   construireListeComptageN3,
   type ListeComptageN3,
@@ -51,6 +51,8 @@ interface AttenduN3 {
   nbEcartes: number;
   nbSansCasier: number;
   nbPages: number;
+  /** « Zone B : 16 », une entrée par feuille. */
+  pages: string[];
   ecartes: { reference: string; ecart: string; montantEcart: string }[];
   lignes: string[];
 }
@@ -108,11 +110,22 @@ function rangeesImprimees(pages: readonly PageTexte[]): string[] {
   return rangees;
 }
 
-describe('chiffres attendus (demande3-requirements.md §3)', () => {
+/** Libellé de zone imprimé sur la ligne de « Page n° » (« Zone B », « Sans casier »). */
+function zoneImprimee(page: PageTexte): string {
+  const yLigne = PAGE.hauteur - ENTETE.zone.position.y;
+  const textes = page.elements
+    .filter((e) => Math.abs(e.y - yLigne) < TOLERANCE_Y)
+    .map((e) => e.texte.trim())
+    .filter((t) => /^(Zone \S+|Sans casier)$/.test(t));
+  if (textes.length !== 1) throw new Error(`zone imprimée : ${JSON.stringify(textes)}`);
+  return textes[0] ?? '';
+}
+
+describe('chiffres attendus (demande3-requirements.md §3, seuil 100 € du 03/12/2026)', () => {
   it.each([
-    ['exemple1', 646, 161, 485],
-    ['exemple2', 240, 66, 174],
-    ['exemple3', 38, 1, 37],
+    ['exemple1', 646, 193, 453],
+    ['exemple2', 240, 81, 159],
+    ['exemple3', 38, 2, 36],
   ] as const)('%s : %i articles → %i retenus, %i écartés', (nom, etat, retenus, ecartes) => {
     expect(lectures[nom].lignes).toHaveLength(etat);
     const { lignes, nbEcartees } = preparerLignesN3(lectures[nom].lignes);
@@ -122,14 +135,22 @@ describe('chiffres attendus (demande3-requirements.md §3)', () => {
     expect(listes[nom].nbEcartes).toBe(ecartes);
   });
 
-  it('exemple1 : 63 retenus par l’écart, 108 par le montant, 10 par les deux', () => {
-    const retenues = lectures.exemple1.lignes.filter(estRetenuN3);
-    expect(retenues.filter(respecteConditionEcart)).toHaveLength(63);
-    expect(retenues.filter(respecteConditionMontant)).toHaveLength(108);
-    expect(
-      retenues.filter((l) => respecteConditionEcart(l) && respecteConditionMontant(l)),
-    ).toHaveLength(10);
-  });
+  it.each([
+    ['exemple1', 63, 153, 23],
+    ['exemple2', 11, 71, 1],
+    ['exemple3', 1, 2, 1],
+  ] as const)(
+    '%s : %i retenus par l’écart, %i par le montant, %i par les deux',
+    (nom, parEcart, parMontant, lesDeux) => {
+      const retenues = lectures[nom].lignes.filter(estRetenuN3);
+      expect(retenues.filter(respecteConditionEcart)).toHaveLength(parEcart);
+      expect(retenues.filter(respecteConditionMontant)).toHaveLength(parMontant);
+      expect(
+        retenues.filter((l) => respecteConditionEcart(l) && respecteConditionMontant(l)),
+      ).toHaveLength(lesDeux);
+      expect(retenues).toHaveLength(parEcart + parMontant - lesDeux);
+    },
+  );
 
   it('exemple1 : cas nommés (montant seul, les deux, bornes exactes, Mont. vide)', () => {
     const verdict = (reference: string): [string, string, string, boolean] => {
@@ -142,18 +163,40 @@ describe('chiffres attendus (demande3-requirements.md §3)', () => {
         estRetenuN3(ligne),
       ];
     };
-    expect(['GC4075', 'HN8835', '827018', 'TV1963', 'TV1964', 'X822062'].map(verdict)).toEqual([
+    expect(
+      [
+        'GC4075',
+        'HN8835',
+        '827018',
+        'TV1963',
+        'TV1964',
+        '564004B',
+        'ECF-25',
+        'TV1933',
+        'X822062',
+        'AA0110',
+        '005581',
+      ].map(verdict),
+    ).toEqual([
       ['GC4075', '-4,00', '-160,00', true], // condition 2 seule
       ['HN8835', '122,00', '400,16', true], // les deux
       ['827018', '-15,00', '-150,75', true], // les deux
-      ['TV1963', '-1,00', '-150,00', true], // borne -150,00 incluse
-      ['TV1964', '1,00', '150,00', true], // borne 150,00 incluse
+      ['TV1963', '-1,00', '-150,00', true], // condition 2
+      ['TV1964', '1,00', '150,00', true], // condition 2
+      ['564004B', expect.any(String), '100,14', true], // juste au-dessus de 100 €
+      ['ECF-25', expect.any(String), '-100,06', true], // juste au-dessus de 100 € (négatif)
+      ['TV1933', expect.any(String), '119,68', true], // écarté avec l'ancien seuil de 150 €
       ['X822062', '-5,00', '', true], // borne -5,00 incluse, Mont. vide
+      ['AA0110', '1,00', '99,04', false], // juste sous 100 €
+      ['005581', '-1,00', '-63,86', false],
     ]);
   });
 
-  it('exemple3 : seul A0007796 (15 / 124,65) est affiché, 330058 (-1 / -10,60) écarté', () => {
-    expect(attendus.exemple3.lignes).toEqual(['A0007796 |  | 124,65']);
+  it('exemple3 : A0007796 (15 / 124,65) et FH-S820DAB (Mont. -133,00) affichés, 330058 (-1 / -10,60) écarté', () => {
+    expect(attendus.exemple3.lignes).toEqual([
+      'A0007796 |  | 124,65',
+      'FH-S820DAB | Z15 | -133,00',
+    ]);
     expect(attendus.exemple3.ecartes).toContainEqual({
       reference: '330058',
       ecart: '-1,00',
@@ -187,18 +230,18 @@ describe('traitement de la page 3 (lecture identique à la page 1)', () => {
     arrayBuffer: () => Promise.resolve(octets.slice().buffer),
   });
 
-  it('exemple1 : récapitulatif 161 retenus · 485 écartés · 69 sans casier · 5 pages', async () => {
+  it('exemple1 : récapitulatif 193 retenus · 453 écartés · 83 sans casier · 11 pages', async () => {
     const resultat = await traiterFichiersN3(
       [fichier('exemple1.pdf', lireFixture('exemple1.pdf'))],
       { chargeur: chargeurNode },
     );
     if (resultat.statut !== 'succes') throw new Error(resultat.statut);
     expect(resultat.recapitulatif).toMatchObject({
-      nbArticles: 161,
-      nbEcartes: 485,
+      nbArticles: 193,
+      nbEcartes: 453,
       nbArticlesEtat: 646,
-      nbSansCasier: 69,
-      nbPages: 5,
+      nbSansCasier: 83,
+      nbPages: 11,
       site: 'AMIENS - DURY',
       dateInventaire: 'Inventaire du 19/12/2025 à 07:43',
     });
@@ -230,16 +273,16 @@ describe('traitement de la page 3 (lecture identique à la page 1)', () => {
   }, 30_000);
 
   it('aucun article retenu → message dédié, pas de liste (D3-11)', async () => {
-    // Écart de 4,99 et Mont. Ecart de 149,99 € : juste sous les deux seuils.
+    // Écart de 4,99 et Mont. Ecart de 99,99 € : juste sous les deux seuils.
     const hors = (n: number) =>
       article(n, {
         qteTheo: '4,00',
         qteCompt: '8,99',
         ecart: '4,99',
-        pmp: '30,06',
-        montantEcart: '149,99',
+        pmp: '20,04',
+        montantEcart: '99,99',
       });
-    const octets = await etatSynthetique(pagesPour([hors(1), hors(2)], {}, '299,98'));
+    const octets = await etatSynthetique(pagesPour([hors(1), hors(2)], {}, '199,98'));
     const resultat = await traiterFichiersN3([fichier('aucun.pdf', octets)], {
       chargeur: chargeurNode,
     });
@@ -291,9 +334,12 @@ describe('PDF de la liste N°3', () => {
     expect(colonne).toMatchObject({ cle: 'montantEcart', alignement: 'droite', xTexte: 564.2 });
     const page = pagesListes.exemple1[0];
     if (page === undefined) throw new Error('page');
-    // 2e rangée : 0W70000513000, retenu par l'écart, Mont. Ecart vide dans DBS (PMP 0,00).
-    expect(cellule(page, 1, 'reference')).toBe('0W70000513000');
-    expect(cellule(page, 1, 'montantEcart')).toBe('');
+    // 0W70000513000 (page 1), retenu par l'écart, Mont. Ecart vide dans DBS (PMP 0,00).
+    const rang = Array.from({ length: TABLEAU.lignes.nombre }, (_, i) => i).find(
+      (i) => cellule(page, i, 'reference') === '0W70000513000',
+    );
+    if (rang === undefined) throw new Error('0W70000513000 absent de la page 1');
+    expect(cellule(page, rang, 'montantEcart')).toBe('');
     // Fin de texte alignée sur la même abscisse que les PMP de la demande 1.
     const montants = page.elements.filter(
       (e) => dansColonne(e, 'montantEcart') && e.y > yIntitules + TOLERANCE_Y,
@@ -315,19 +361,55 @@ describe('PDF de la liste N°3', () => {
     }
   });
 
-  it('jamais de rangée « Valeur des écarts » (D3-09), 40 lignes par page', () => {
+  it('jamais de rangée « Valeur des écarts » (D3-09), une zone par feuille, 40 lignes au plus', () => {
     for (const nom of EXEMPLES) {
       for (const page of pagesListes[nom]) {
         expect(page.elements.some((e) => e.texte.includes(VALEUR_ECARTS.libelle))).toBe(false);
       }
     }
-    // exemple1 : 161 = 4 × 40 + 1 → 5 pages, la dernière avec une seule rangée.
-    expect(pagesListes.exemple1).toHaveLength(5);
-    expect(pagesListes.exemple2).toHaveLength(2);
-    expect(pagesListes.exemple3).toHaveLength(1);
-    expect(rangeesImprimees(pagesListes.exemple1.slice(0, 1))).toHaveLength(40);
-    expect(rangeesImprimees(pagesListes.exemple1.slice(-1))).toHaveLength(1);
+    // exemple1 : sans casier 83 = 40 + 40 + 3, puis B, D, E, G, V, W (1 feuille chacune), Z 60 = 40 + 20.
+    expect(pagesListes.exemple1).toHaveLength(11);
+    expect(pagesListes.exemple2).toHaveLength(8);
+    expect(pagesListes.exemple3).toHaveLength(2);
+    expect(
+      pagesListes.exemple1.map((p) => `${zoneImprimee(p)} : ${rangeesImprimees([p]).length}`),
+    ).toEqual(attendus.exemple1.pages);
+    expect(attendus.exemple1.pages).toEqual([
+      'Sans casier : 40',
+      'Sans casier : 40',
+      'Sans casier : 3',
+      'Zone B : 16',
+      'Zone D : 5',
+      'Zone E : 17',
+      'Zone G : 4',
+      'Zone V : 7',
+      'Zone W : 1',
+      'Zone Z : 40',
+      'Zone Z : 20',
+    ]);
   });
+
+  it.each(EXEMPLES)(
+    '%s : « Zone X » / « Sans casier » imprimé sur chaque feuille, entre « Comptage n° » et « Page n° »',
+    (nom) => {
+      const yLigne = PAGE.hauteur - ENTETE.zone.position.y;
+      expect(pagesListes[nom].map(zoneImprimee)).toEqual(
+        attendus[nom].pages.map((p) => p.split(' : ')[0]),
+      );
+      for (const page of pagesListes[nom]) {
+        const ligne = page.elements.filter((e) => Math.abs(e.y - yLigne) < TOLERANCE_Y);
+        const zone = ligne.find((e) => /^(Zone |Sans casier)/.test(e.texte.trim()));
+        const comptage = ligne.find((e) => e.texte.trim().startsWith('Comptage n°'));
+        const numero = ligne.find((e) => e.texte.trim().startsWith('Page n°'));
+        if (zone === undefined || comptage === undefined || numero === undefined) {
+          throw new Error('ligne Comptage n° / Zone / Page n° incomplète');
+        }
+        expect(zone.x).toBeGreaterThan(comptage.x + comptage.largeur);
+        expect(zone.x + zone.largeur).toBeLessThan(numero.x);
+        expect(zone.x + zone.largeur / 2).toBeCloseTo(PAGE.largeur / 2, 0); // centré sur la page
+      }
+    },
+  );
 
   it('40 articles retenus = 1 page exactement (pas de 2ᵉ page pour une rangée total)', async () => {
     const gros = (n: number) =>

@@ -92,7 +92,7 @@ describe('§7 Performance (Node)', () => {
   it('exemple1 (23 pages, 646 articles) : lu et généré en moins de 10 s', async () => {
     const m = await mesurer('exemple1.pdf');
     expect(m.pagesEntree).toBe(23);
-    expect(m.pagesSortie).toBe(17);
+    expect(m.pagesSortie).toBe(24); // une zone par feuille (03/12/2026) ; 17 avant
     expect(m.total).toBeLessThan(10_000);
   }, 30_000);
 
@@ -189,8 +189,10 @@ describe(`Capacité : document de ${PAGES_CAPACITE} pages (Node)`, () => {
     expect(pages).toHaveLength(PAGES_CAPACITE);
     expect(lecture.lignes).toHaveLength(nbArticles);
     expect(liste.nbArticles).toBe(nbArticles);
-    // 40 articles par page de sortie ; la « Valeur des écarts » tient sous la dernière ligne.
-    expect(liste.nbPages).toBe(Math.ceil(nbArticles / 40));
+    // Une zone par feuille, 40 lignes au plus : 102 pages (93 sans le découpage par zone).
+    // Le récapitulatif écran annonce le même nombre que le PDF.
+    expect(liste.nbPages).toBe(102);
+    if (resultat.statut === 'succes') expect(resultat.recapitulatif.nbPages).toBe(liste.nbPages);
     expect((await PDFDocument.load(liste.octets)).getPageCount()).toBe(liste.nbPages);
     const sortie = await chargerPdf(liste.octets, { chargeur: chargeurNode });
     expect(
@@ -231,8 +233,10 @@ describe(`Capacité : document de ${PAGES_CAPACITE} pages (Node)`, () => {
     expect(pages).toHaveLength(PAGES_CAPACITE);
     expect(lecture.lignes).toHaveLength(nbLignes);
     expect(liste.nbArticles).toBe(nbLignes);
-    expect(liste.nbPages).toBe(PAGES_CAPACITE);
-    expect((await PDFDocument.load(liste.octets)).getPageCount()).toBe(PAGES_CAPACITE);
+    // Une zone par feuille : 105 pages pour les 4 000 lignes (100 sans le découpage par zone).
+    expect(liste.nbPages).toBe(105);
+    expect(resultat.recapitulatif.nbPages).toBe(liste.nbPages);
+    expect((await PDFDocument.load(liste.octets)).getPageCount()).toBe(liste.nbPages);
     const sortie = await chargerPdf(liste.octets, { chargeur: chargeurNode });
     expect(
       referencesRetrouvees(

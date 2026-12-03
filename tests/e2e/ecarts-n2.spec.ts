@@ -1,6 +1,7 @@
 /**
  * Demande 3 — page « Liste des écarts N°2 → Liste de comptage N°3 » (/ecarts-n2) : parcours
- * complet sur exemple1 (161 articles retenus, 485 écartés, 5 pages, téléchargement nommé),
+ * complet sur exemple1 (193 articles retenus, 453 écartés, 11 pages : une zone par feuille ;
+ * téléchargement nommé),
  * colonne Mont. Ecart de l'aperçu, écran « aucun article » (état synthétique), dépôt croisé,
  * aucune requête réseau sortante ; captures 1280 × 800 et 1920 × 1080 (sorties/apercus/demande3).
  */
@@ -9,9 +10,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
+import { JEU_N3 } from '../../lib/generation/gabarit';
 import { MESSAGES, RENVOIS } from '../../lib/messages';
 import { article, etatSynthetique, pagesPour } from '../unit/robustesse-outils';
-import { deposerParBouton, recommencer, surveiller, type Surveillance } from './outils';
+import {
+  deposerParBouton,
+  recommencer,
+  surveiller,
+  verifierFeuillesParZone,
+  type Surveillance,
+} from './outils';
 
 const TITRE = 'Liste des écarts N°2 → Liste de comptage N°3';
 const dossierCaptures = fileURLToPath(
@@ -24,7 +32,7 @@ const lignesApercu = (page: Page) => apercu(page).locator('tbody tr:not([aria-hi
 
 /**
  * État dont aucun article ne dépasse les seuils (gros écarts) : Ecart 4,99 / Mont. Ecart
- * 149,99 €, et Ecart -1 / Mont. Ecart -10,60 € (article par défaut).
+ * 99,99 €, et Ecart -1 / Mont. Ecart -10,60 € (article par défaut).
  */
 async function etatSansArticleRetenu(): Promise<Uint8Array> {
   const sousLesSeuils = (n: number) =>
@@ -32,10 +40,10 @@ async function etatSansArticleRetenu(): Promise<Uint8Array> {
       qteTheo: '4,00',
       qteCompt: '8,99',
       ecart: '4,99',
-      pmp: '30,06',
-      montantEcart: '149,99',
+      pmp: '20,04',
+      montantEcart: '99,99',
     });
-  return etatSynthetique(pagesPour([sousLesSeuils(1), sousLesSeuils(2), article(3)], {}, '289,38'));
+  return etatSynthetique(pagesPour([sousLesSeuils(1), sousLesSeuils(2), article(3)], {}, '189,38'));
 }
 
 test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
@@ -68,23 +76,23 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     );
   });
 
-  test('exemple1 : 161 retenus, 485 écartés, 5 pages ; aperçu Mont. Ecart ; téléchargement nommé', async ({
+  test('exemple1 : 193 retenus, 453 écartés, 11 pages (une zone par feuille) ; aperçu Mont. Ecart ; téléchargement nommé', async ({
     page,
   }) => {
     test.setTimeout(60_000);
     await deposerParBouton(page, 'exemple1.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '161 articles · 69 sans casier · 5 pages',
+      '193 articles · 83 sans casier · 11 pages',
       { timeout: 20_000 },
     );
     await expect(page.getByRole('heading', { name: 'Liste de comptage N°3 prête' })).toBeFocused();
-    await expect(page.getByRole('status')).toContainText('Liste prête : 161 articles');
+    await expect(page.getByRole('status')).toContainText('Liste prête : 193 articles');
     const tuiles = page.getByRole('definition').filter({ hasText: /^\d+$/ });
     await expect(page.getByRole('term').filter({ hasText: 'Articles retenus' })).toBeVisible();
-    await expect(page.getByTestId('ecartes')).toHaveText('485');
-    await expect(tuiles).toHaveText(['161', '485', '69', '5']);
+    await expect(page.getByTestId('ecartes')).toHaveText('453');
+    await expect(tuiles).toHaveText(['193', '453', '83', '11']);
     await expect(page.getByTestId('rappel')).toHaveText(
-      'Conditions : Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -150 € ou ≥ 150 €.',
+      'Conditions : Écart ≤ -5 ou ≥ 5, ou Mont. Ecart ≤ -100 € ou ≥ 100 €.',
     );
     await expect(page.getByTestId('site')).toHaveText('AMIENS - DURY');
     await expect(page.getByTestId('valeur-ecarts')).toHaveCount(0);
@@ -93,37 +101,74 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     await expect(apercu(page).getByRole('columnheader', { name: 'Mont. Ecart' })).toBeVisible();
     await expect(apercu(page).getByRole('columnheader', { name: 'PMP' })).toHaveCount(0);
     await expect(apercu(page).locator('tfoot')).toHaveCount(0);
-    await expect(lignesApercu(page)).toHaveCount(161);
-    // Petits écarts (|Ecart| < 5 et |Mont. Ecart| < 150 €) : écartés.
-    for (const ecarte of ['005581', '005584', '006000', '008000', '008731']) {
+    await expect(lignesApercu(page)).toHaveCount(193);
+    await expect(apercu(page).getByTestId('repere-page')).toHaveText([
+      'Page 1 · Sans casier',
+      'Page 2 · Sans casier',
+      'Page 3 · Sans casier',
+      'Page 4 · Zone B',
+      'Page 5 · Zone D',
+      'Page 6 · Zone E',
+      'Page 7 · Zone G',
+      'Page 8 · Zone V',
+      'Page 9 · Zone W',
+      'Page 10 · Zone Z',
+      'Page 11 · Zone Z',
+    ]);
+    // Petits écarts (|Ecart| < 5 et |Mont. Ecart| < 100 €) : écartés. (« 006000 », écarté lui
+    // aussi, n'est pas cherché : il est contenu dans la référence retenue XBW28B0060005W.)
+    for (const ecarte of ['005581', '005584', '008000', '008731', '009022', 'AA0110']) {
       await expect(lignesApercu(page).filter({ hasText: ecarte })).toHaveCount(0);
     }
     const montant = (reference: string) =>
       lignesApercu(page).filter({ hasText: reference }).locator('td').last();
     await expect(montant('GC4075')).toHaveText('-160,00'); // Mont. Ecart seul
     await expect(montant('HN8835')).toHaveText('400,16'); // les deux conditions
-    await expect(montant('TV1963')).toHaveText('-150,00'); // borne incluse
+    await expect(montant('TV1963')).toHaveText('-150,00');
+    await expect(montant('564004B')).toHaveText('100,14'); // juste au-dessus de 100 €
+    await expect(montant('TV1933')).toHaveText('119,68'); // écarté avec l'ancien seuil de 150 €
     await expect(montant('X822062')).toHaveText(''); // Ecart -5, Mont. Ecart vide
 
     const attente = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Télécharger la liste de comptage N°3' }).click();
     const telechargement = await attente;
     expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_N3_AMIENS_DURY.pdf');
-    const octets = readFileSync(await telechargement.path());
+    const octets = new Uint8Array(readFileSync(await telechargement.path()));
     const document = await PDFDocument.load(octets, { updateMetadata: false });
-    expect(document.getPageCount()).toBe(5);
+    expect(document.getPageCount()).toBe(11);
     expect(document.getTitle()).toBe('liste_de_comptage_N3_AMIENS_DURY');
+    await verifierFeuillesParZone(octets, JEU_N3, [
+      'Sans casier:40',
+      'Sans casier:40',
+      'Sans casier:3',
+      'Zone B:16',
+      'Zone D:5',
+      'Zone E:17',
+      'Zone G:4',
+      'Zone V:7',
+      'Zone W:1',
+      'Zone Z:40',
+      'Zone Z:20',
+    ]);
   });
 
-  test('exemple3 : 1 article (A0007796, par l’écart), 37 écartés dont 330058', async ({ page }) => {
+  test('exemple3 : 2 articles (A0007796, FH-S820DAB), 36 écartés dont 330058, 2 pages', async ({
+    page,
+  }) => {
     await deposerParBouton(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '1 article · 1 sans casier · 1 page',
+      '2 articles · 1 sans casier · 2 pages',
     );
-    await expect(page.getByTestId('ecartes')).toHaveText('37');
-    await expect(lignesApercu(page)).toHaveCount(1);
+    await expect(page.getByTestId('ecartes')).toHaveText('36');
+    await expect(lignesApercu(page)).toHaveCount(2);
     await expect(lignesApercu(page).first()).toContainText('A0007796');
     await expect(lignesApercu(page).first().locator('td').last()).toHaveText('124,65');
+    await expect(lignesApercu(page).nth(1)).toContainText('FH-S820DAB');
+    await expect(lignesApercu(page).nth(1).locator('td').last()).toHaveText('-133,00');
+    await expect(apercu(page).getByTestId('repere-page')).toHaveText([
+      'Page 1 · Sans casier',
+      'Page 2 · Zone Z',
+    ]);
     await expect(lignesApercu(page).filter({ hasText: '330058' })).toHaveCount(0);
   });
 

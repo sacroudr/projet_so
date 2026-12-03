@@ -186,20 +186,20 @@ describe('nom de fichier et filtres (D2-06, D2-09)', () => {
 });
 
 describe('génération de la liste triée', () => {
-  it('petite liste mélangée → 2 pages (40 + 20 lignes), triées, valeurs identiques, sans Qté théo.', async () => {
+  it('petite liste mélangée → 6 pages (une par zone : 5 + 1 + 23 + 2 + 6 + 23 lignes), triées, valeurs identiques, sans Qté théo.', async () => {
     const liste = await construireListeTriee(petite, {
       dateGeneration: DATE_GENERATION,
       polices,
     });
     expect(liste.nomFichier).toBe('liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON.pdf');
-    expect(liste).toMatchObject({ nbArticles: 60, nbPages: 2 });
+    expect(liste).toMatchObject({ nbArticles: 60, nbPages: 6 });
 
     const document = await PDFDocument.load(liste.octets, { updateMetadata: false });
     expect(document.getTitle()).toBe('liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON');
     expect(document.getAuthor()).toBeUndefined();
 
     const pages = await chargerDonnees(liste.octets);
-    expect(pages).toHaveLength(2);
+    expect(pages).toHaveLength(6);
     const tableaux = pages.map(relireTableau);
     for (const tableau of tableaux) {
       expect(tableau.intitules).toEqual([
@@ -212,7 +212,8 @@ describe('génération de la liste triée', () => {
         'pa',
       ]);
     }
-    expect(tableaux.map((t) => t.lignes.length)).toEqual([40, 20]);
+    // Sans casier · 0 · A · B · V · Z.
+    expect(tableaux.map((t) => t.lignes.length)).toEqual([5, 1, 23, 2, 6, 23]);
     // Bornes relues dans le PDF (traits) : Désignation 75 → 143 mm, Casier 143 → 169 mm.
     const designation = tableaux[0]?.colonnes.find((c) => c.nom === 'designation');
     expect(Math.round((designation?.xFin ?? 0) / MM)).toBe(143);
@@ -232,24 +233,26 @@ describe('génération de la liste triée', () => {
       ordreModele.map((l) => valeursSortie(l).join('|')).sort(),
     );
 
-    for (const page of pages) {
+    const zones = ['Sans casier', 'Zone 0', 'Zone A', 'Zone B', 'Zone V', 'Zone Z'];
+    pages.forEach((page, i) => {
       const textes = texteDePage(page);
       expect(textes.join('\n')).not.toContain('Qté théo.');
       expect(textes).toContain('Tri par casier et référence Comptage');
       expect(textes).toContain(PIED_MODELE);
-      expect(textes.some((t) => t.startsWith('Comptage n° 1 Page n° '))).toBe(true);
+      // Zone de la feuille entre « Comptage n° 1 » et « Page n° », numérotation continue.
+      expect(textes).toContain(`Comptage n° 1 ${zones[i]} Page n° ${i + 1}`);
       expect(textes[0]).toBe('Dealer Business DBS 1 Le 28/11/2026 à 14:30');
       expect(textes).toContain('Inventaire du 20/11/2026 à 17:14');
-    }
+    });
   });
 
-  it('liste complète mélangée (28 pages) → 28 pages, 1 094 lignes dans l’ordre du modèle', async () => {
+  it('liste complète mélangée (28 pages) → 34 pages (une zone par feuille), 1 094 lignes dans l’ordre du modèle', async () => {
     const melangee = lireListeComptage(await chargerFixture('liste_melangee.pdf'));
     const liste = await construireListeTriee(melangee, {
       dateGeneration: DATE_GENERATION,
       polices,
     });
-    expect(liste).toMatchObject({ nbArticles: 1094, nbPages: 28 });
+    expect(liste).toMatchObject({ nbArticles: 1094, nbPages: 34 });
     const pages = await chargerDonnees(liste.octets);
     const lignes = pages.flatMap((p) => relireTableau(p).lignes);
     expect(lignes).toHaveLength(1094);
@@ -292,12 +295,12 @@ describe('génération de la liste triée', () => {
     const [page] = await chargerDonnees(octets);
     const textes = texteDePage(page as PageTexte);
     expect(textes).toContain(`${PIED_MODELE} Dealer Business DBS 17 17.01n`);
-    expect(textes).toContain('Comptage n° Page n° 1');
+    expect(textes.some((t) => /^Comptage n° (Zone \S+|Sans casier) Page n° 1$/.test(t))).toBe(true);
   });
 });
 
 describe('orchestration de la page « Trier la liste des pièces non comptées »', () => {
-  it('petite liste : récapitulatif « 60 articles · N sans casier · 2 pages », lignes triées', async () => {
+  it('petite liste : récapitulatif « 60 articles · N sans casier · 6 pages », lignes triées', async () => {
     const resultat = await traiterListeComptage(
       [fichier('liste_melangee_2p.pdf', lireFixture('liste_melangee_2p.pdf'))],
       { chargeur: chargeurNode },
@@ -308,7 +311,7 @@ describe('orchestration de la page « Trier la liste des pièces non comptées �
     expect(resultat.recapitulatif).toEqual({
       nbArticles: 60,
       nbSansCasier: sansCasier,
-      nbPages: 2,
+      nbPages: 6,
       dateInventaire: 'Inventaire du 20/11/2026 à 17:14',
       site: "CAMPING CAR DE L'ODON",
       numeroListing: '1',
@@ -316,17 +319,17 @@ describe('orchestration de la page « Trier la liste des pièces non comptées �
       totalValorisation: null,
     });
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
-      `60 articles · ${sansCasier} sans casier · 2 pages`,
+      `60 articles · ${sansCasier} sans casier · 6 pages`,
     );
     expect(resultat.lignes.slice(0, sansCasier).every((l) => l.casier.trim() === '')).toBe(true);
     expect(resultat.avertissements).toEqual([]);
   });
 
-  it('modèle DBS (déjà trié) : 1 094 articles · 19 sans casier · 28 pages', () => {
+  it('modèle DBS (déjà trié) : 1 094 articles · 19 sans casier · 34 pages (une zone par feuille)', () => {
     const resultat = analyserListe(modele);
     if (resultat.statut !== 'succes') throw new Error(resultat.statut);
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
-      '1094 articles · 19 sans casier · 28 pages',
+      '1094 articles · 19 sans casier · 34 pages',
     );
   });
 
@@ -392,7 +395,7 @@ describe('orchestration de la page « Trier la liste des pièces non comptées �
       telecharger: async (url) => new Uint8Array(readFileSync(join(racine, 'public', url))),
     });
     expect(liste.nomFichier).toBe('liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON.pdf');
-    expect(liste.nbPages).toBe(2);
+    expect(liste.nbPages).toBe(6);
   });
 });
 

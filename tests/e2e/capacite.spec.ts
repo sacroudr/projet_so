@@ -107,7 +107,9 @@ test.describe(`capacité : ${PAGES} pages`, () => {
   }, info) => {
     test.setTimeout(90_000);
     const { octets, nbArticles, nbSansCasier } = await etatVolumineux(PAGES);
-    const nbPagesSortie = Math.ceil(nbArticles / 40);
+    // Une zone par feuille, 40 lignes au plus (03/12/2026) : 102 feuilles (93 sans les zones),
+    // même valeur que le test de capacité Node (robustesse-performance.test.ts).
+    const nbPagesSortie = 102;
     await page.goto('/');
 
     const { mesure, pdf, nomFichier } = await parcourir(
@@ -136,20 +138,22 @@ test.describe(`capacité : ${PAGES} pages`, () => {
     const nbLignes = lignesPourPages(PAGES);
     const { lignes, octets } = await fabriquerListeVolumineuse(modele, nbLignes);
     const nbSansCasier = lignes.filter((l) => l.casier.trim() === '').length;
+    // Une zone par feuille : 105 feuilles pour 4 000 lignes (100 sans les zones).
+    const nbPagesSortie = 105;
     await page.goto('/tri-liste');
 
     const { mesure, pdf, nomFichier } = await parcourir(
       page,
       `liste_${PAGES}p.pdf`,
       octets,
-      `${nbLignes} articles · ${nbSansCasier} sans casier · ${PAGES} pages`,
+      `${nbLignes} articles · ${nbSansCasier} sans casier · ${nbPagesSortie} pages`,
       'Télécharger la liste triée',
     );
     journal(info.project.name, 'liste', mesure, pdf);
 
     await expect(lignesApercu(page, 'Aperçu de la liste triée')).toHaveCount(nbLignes);
     expect(nomFichier).toMatch(/^liste_de_comptage_triee_.+\.pdf$/);
-    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(PAGES);
+    expect((await PDFDocument.load(pdf)).getPageCount()).toBe(nbPagesSortie);
     expect(mesure.lecture + mesure.generation).toBeLessThan(SEUIL_MS);
     expect(mesure.imageMax).toBeLessThan(SEUIL_IMAGE_MS);
   });

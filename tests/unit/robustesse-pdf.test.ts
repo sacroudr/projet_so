@@ -667,7 +667,8 @@ describe('RG-09 — casiers « Z10 »/« Z9 » et références à espaces, du PD
         'Z9|026094|FOURNA',
         'Z9|B1|SUNROADEQUIP',
       ]);
-      expect(r.recapitulatif).toMatchObject({ nbArticles: 14, nbSansCasier: 3, nbPages: 1 });
+      // Une feuille par zone : Sans casier · 0 · A · V · Z.
+      expect(r.recapitulatif).toMatchObject({ nbArticles: 14, nbSansCasier: 3, nbPages: 5 });
     },
     DELAI_PDF,
   );

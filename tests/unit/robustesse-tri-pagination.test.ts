@@ -15,6 +15,7 @@ import { TABLEAU } from '@/lib/generation/gabarit';
 import {
   genererListeComptage,
   paginer,
+  paginerParZone,
   type PolicesListe,
 } from '@/lib/generation/genererListeComptage';
 import { chargerDonnees } from './outils/fixtures';
@@ -247,12 +248,50 @@ describe('pagination — RG-14 / US-07 aux bornes', () => {
     },
   );
 
-  it('nbPagesSortie = nombre de pages de paginer, pour n de 0 à 1 000, avec ou sans rangée total', () => {
+  it('une seule zone : paginerParZone découpe comme paginer, pour n de 0 à 1 000, avec ou sans rangée total', () => {
     for (let n = 0; n <= 1000; n++) {
-      const lignes = Array.from({ length: n });
-      expect(nbPagesSortie(n), `n = ${n}`).toBe(paginer(lignes).length);
-      expect(nbPagesSortie(n, true), `n = ${n} + total`).toBe(
+      const lignes = Array.from({ length: n }, () => ({ casier: 'A01' }));
+      const parZone = (total: boolean) =>
+        paginerParZone(lignes, { rangeeTotal: total }).map((p) => p.lignes);
+      expect(parZone(false), `n = ${n}`).toEqual(paginer(lignes));
+      expect(parZone(true), `n = ${n} + total`).toEqual(paginer(lignes, { rangeeTotal: true }));
+      expect(nbPagesSortie(lignes), `n = ${n}`).toBe(paginer(lignes).length);
+      expect(nbPagesSortie(lignes, true), `n = ${n} + total`).toBe(
         paginer(lignes, { rangeeTotal: true }).length,
+      );
+    }
+  });
+
+  it('plusieurs zones (listes aléatoires triées) : nbPagesSortie = Σ ⌈lignes du groupe de zone / 40⌉ (+ 1 si la dernière zone remplit sa dernière feuille et qu’il y a un total)', () => {
+    const hasard = mulberry32(20261203);
+    // '' = sans casier ; ' z' : casier à espace de tête et minuscule (zone Z, triée à part).
+    const prefixes = ['', '', '0', 'A', 'B', 'V', 'Z', ' z'];
+    const casierAleatoire = (): string => {
+      const prefixe = prefixes[Math.floor(hasard() * prefixes.length)] ?? '';
+      return prefixe === '' ? '' : `${prefixe}${Math.floor(hasard() * 9)}`;
+    };
+    for (let essai = 0; essai < 200; essai++) {
+      const n = Math.floor(hasard() * 300);
+      const lignes = trierLignes(
+        Array.from({ length: n }, (_, i) => ({ casier: casierAleatoire(), reference: `R${i}` })),
+      );
+      // Groupes de lignes consécutives de même zone (« z3 » trié avant « 0… » forme son propre groupe).
+      const tailles: number[] = [];
+      let zonePrecedente: string | undefined;
+      for (const l of lignes) {
+        const zone = l.casier.trim().charAt(0).toUpperCase();
+        if (zone === zonePrecedente) tailles.push((tailles.pop() ?? 0) + 1);
+        else tailles.push(1);
+        zonePrecedente = zone;
+      }
+      const attendu = Math.max(
+        1,
+        tailles.reduce((s, t) => s + Math.ceil(t / PAR_PAGE), 0),
+      );
+      const derniere = paginerParZone(lignes).at(-1)?.lignes.length ?? 0;
+      expect(nbPagesSortie(lignes), `essai ${essai}`).toBe(attendu);
+      expect(nbPagesSortie(lignes, true), `essai ${essai} + total`).toBe(
+        attendu + (derniere === PAR_PAGE ? 1 : 0),
       );
     }
   });
@@ -264,8 +303,13 @@ describe('pagination — RG-14 / US-07 aux bornes', () => {
     [80, 3],
     [646, 17],
     [240, 7],
-  ])('avec rangée Valeur des écarts : %i lignes → %i page(s)', (n, pages) => {
-    expect(nbPagesSortie(n, true)).toBe(pages);
+  ])('une seule zone, avec rangée de total : %i lignes → %i page(s)', (n, pages) => {
+    expect(
+      nbPagesSortie(
+        Array.from({ length: n }, () => ({ casier: 'Z01' })),
+        true,
+      ),
+    ).toBe(pages);
   });
 
   it('paginer ne modifie pas l’entrée et accepte un autre pas', () => {

@@ -486,11 +486,11 @@ describe('tri du vrai fichier', () => {
     expect(triees.at(-1)?.reference).toBe('A0004901');
   });
 
-  it('récapitulatif : 75 articles · 1 sans casier · 2 pages, total et intitulé repris', () => {
+  it('récapitulatif : 75 articles · 1 sans casier · 7 pages (une par zone), total et intitulé repris', () => {
     const resultat = analyserListe(reelle);
     if (resultat.statut !== 'succes') throw new Error(resultat.statut);
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
-      '75 articles · 1 sans casier · 2 pages',
+      '75 articles · 1 sans casier · 7 pages',
     );
     expect(resultat.recapitulatif).toMatchObject({
       dateInventaire: 'Inventaire du 14/09/2026 à 07:38',
@@ -526,12 +526,12 @@ describe('liste triée produite à partir du vrai fichier', () => {
     ).map((b) => texteBande(b.elements));
   }
 
-  it('nom de fichier, 2 pages, titre', () => {
+  it('nom de fichier, 7 pages (une par zone), titre', () => {
     expect(nomFichier).toBe('liste_de_comptage_triee_SECLIN.pdf');
     expect(nomFichierListeTriee(reelle.entete)).toBe('liste_de_comptage_triee_SECLIN.pdf');
     expect(titreListeTriee(reelle.entete)).toBe('liste_de_comptage_triee_SECLIN');
-    expect(nbPages).toBe(2);
-    expect(sortie).toHaveLength(2);
+    expect(nbPages).toBe(7);
+    expect(sortie).toHaveLength(7);
   });
 
   it('intitulés : « PMP » conservé, pas de Qté théo. ni de « PA »', () => {
@@ -560,20 +560,38 @@ describe('liste triée produite à partir du vrai fichier', () => {
     }
   });
 
-  it('page 1 : 40 lignes, la 1re sans casier (730173) ; page 2 : 35 lignes puis Total valorisation', () => {
+  it('une zone par feuille : Sans casier (730173 seule), A, C, D, V, X, puis Z (32 lignes et Total valorisation)', () => {
     const bandesTableau = (page: PageTexte) => {
       const entete = repererEntete(page, PROFIL_SORTIE);
       return regrouperParBande(
         page.elements.filter((e) => e.y > (entete?.y ?? 0) + TOLERANCE_BANDE && e.y < 800),
       );
     };
+    // Zone imprimée sur la ligne de « Comptage n° » / « Page n° », et nombre de rangées.
+    const resume = sortie.map((page, i) => {
+      const comptage = page.elements.find((e) => e.texte === 'Comptage n° 0');
+      const zone = page.elements.filter(
+        (e) => Math.abs(e.y - (comptage?.y ?? -1)) <= 1 && /^(Zone \S+|Sans casier)$/.test(e.texte),
+      );
+      expect(page.elements.map((e) => e.texte)).toContain(`Page n° ${i + 1}`);
+      const rangees = bandesTableau(page).length - (i === sortie.length - 1 ? 1 : 0);
+      return `${zone.map((e) => e.texte).join('+')}:${rangees}`;
+    });
+    expect(resume).toEqual([
+      'Sans casier:1',
+      'Zone A:3',
+      'Zone C:17',
+      'Zone D:4',
+      'Zone V:17',
+      'Zone X:1',
+      'Zone Z:32',
+    ]);
     const page1 = bandesTableau(sortie[0] as PageTexte);
-    const page2 = bandesTableau(sortie[1] as PageTexte);
-    expect(page1).toHaveLength(40);
+    const page2 = bandesTableau(sortie.at(-1) as PageTexte);
     expect(texteBande(page1[0]?.elements ?? [])).toBe(
       'SUNROAD ACCESTOR 730173 ADAPTATEUR FLAT 4.5M 186,00',
     );
-    expect(page2).toHaveLength(36);
+    expect(page2).toHaveLength(33);
     expect(texteBande(page2.at(-2)?.elements ?? [])).toBe(
       'CMC DISTR CMC A0004901 TROUSSE PREMIERS SOINS Z17/A05A00 7,80',
     );
@@ -584,8 +602,10 @@ describe('liste triée produite à partir du vrai fichier', () => {
     const valeur = total[1] as ElementTexte;
     expect(valeur.x + valeur.largeur).toBeCloseTo(montant.x + montant.largeur, 0);
     expect(total.every((e) => e.hauteur === 7)).toBe(true);
-    // Rien de tel sur la page 1.
-    expect(sortie[0]?.elements.some((e) => e.texte === 'Total valorisation')).toBe(false);
+    // Rien de tel sur les autres pages.
+    for (const page of sortie.slice(0, -1)) {
+      expect(page.elements.some((e) => e.texte === 'Total valorisation')).toBe(false);
+    }
   });
 
   it('valeurs des 75 lignes reprises à l’identique (relecture de la sortie, ordre trié)', () => {
@@ -614,8 +634,11 @@ describe('liste triée produite à partir du vrai fichier', () => {
 });
 
 describe('rangée « Total valorisation » : pagination de la sortie', () => {
-  it('dernière page pleine (40 lignes) → page supplémentaire avec la seule rangée de total', async () => {
-    const quarante = reelle.lignes.slice(0, 40);
+  /** Lignes du vrai fichier ramenées à une seule zone (casier Z01). */
+  const zoneUnique = (n: number) => reelle.lignes.slice(0, n).map((l) => ({ ...l, casier: 'Z01' }));
+
+  it('dernière page pleine (40 lignes) → page supplémentaire de la même zone avec la seule rangée de total', async () => {
+    const quarante = zoneUnique(40);
     const octets = await genererListeTriee({
       entete: reelle.entete,
       lignes: quarante,
@@ -629,6 +652,7 @@ describe('rangée « Total valorisation » : pagination de la sortie', () => {
     expect(textes).toContain('Total valorisation');
     expect(textes).toContain('15 259,64');
     expect(textes).not.toContain('BOREL IND');
+    expect(textes).toContain('Zone Z');
     const liste = await construireListeTriee(
       { ...reelle, lignes: quarante, diagnostic: { ...reelle.diagnostic, nbRangeesTableau: 40 } },
       { dateGeneration: DATE_GENERATION, polices },
@@ -639,7 +663,7 @@ describe('rangée « Total valorisation » : pagination de la sortie', () => {
   it('39 lignes + total tiennent sur une page', async () => {
     const octets = await genererListeTriee({
       entete: reelle.entete,
-      lignes: reelle.lignes.slice(0, 39),
+      lignes: zoneUnique(39),
       dateGeneration: DATE_GENERATION,
       polices,
     });
@@ -689,7 +713,7 @@ describe('orchestration (page « Trier la liste des pièces non comptées »)', 
     if (resultat.statut !== 'succes') throw new Error(JSON.stringify(resultat));
     expect(resultat.avertissements).toEqual([]);
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
-      '75 articles · 1 sans casier · 2 pages',
+      '75 articles · 1 sans casier · 7 pages',
     );
     const liste = await preparerListeTriee(resultat.lecture, {
       dateGeneration: DATE_GENERATION,
@@ -697,6 +721,6 @@ describe('orchestration (page « Trier la liste des pièces non comptées »)', 
     });
     expect(liste.nomFichier).toBe('liste_de_comptage_triee_SECLIN.pdf');
     expect(liste.nbArticles).toBe(75);
-    expect(liste.nbPages).toBe(2);
+    expect(liste.nbPages).toBe(7);
   }, 30_000);
 });

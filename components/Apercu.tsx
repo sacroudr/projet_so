@@ -1,8 +1,9 @@
 'use client';
 
-import { Fragment, useSyncExternalStore, type ReactNode } from 'react';
+import { Fragment, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import { REQUETE_ECRAN_ETROIT } from '@/lib/app/ecrans';
-import { TABLEAU } from '@/lib/generation/gabarit';
+import { libelleZone } from '@/lib/domain/zone';
+import { paginerParZone } from '@/lib/generation/pagination';
 
 /** Une colonne de l'aperçu : intitulé, valeur affichée, alignement. */
 export interface ColonneApercu<L> {
@@ -24,7 +25,12 @@ export interface DispositionPied {
   rang: (intitule: string) => number;
 }
 
-export interface ApercuProps<L> {
+/** Ce dont l'aperçu a besoin d'une ligne : son casier, qui donne sa zone (feuille). */
+export interface LigneApercu {
+  casier: string;
+}
+
+export interface ApercuProps<L extends LigneApercu> {
   /** Lignes triées, dans l'ordre d'impression. */
   lignes: readonly L[];
   colonnes: readonly ColonneApercu<L>[];
@@ -61,19 +67,34 @@ function useEcranEtroit(): boolean {
 }
 
 /**
+ * Repères de page : index de la 1re ligne de chaque feuille → « Page 3 · Zone B ». Même
+ * pagination que le PDF (paginerParZone) : une zone par feuille, 40 lignes au plus.
+ */
+function reperesDePage(lignes: readonly LigneApercu[]): ReadonlyMap<number, string> {
+  const indexees = lignes.map((ligne, index) => ({ casier: ligne.casier, index }));
+  const reperes = new Map<number, string>();
+  paginerParZone(indexees).forEach(({ zone, lignes: lignesPage }, rang) => {
+    const premiere = lignesPage[0];
+    if (premiere === undefined || zone === null) return;
+    reperes.set(premiere.index, `Page ${rang + 1} · ${libelleZone(zone)}`);
+  });
+  return reperes;
+}
+
+/**
  * Aperçu du tableau tel qu'il sera imprimé (US-08) : mêmes colonnes et même ordre que le PDF,
- * précédées d'un N°, avec un repère à chaque changement de page. Sur écran étroit, le N° et les
- * colonnes secondaires sont omis (le PDF n'est pas concerné).
+ * précédées d'un N°, avec un repère au début de chaque feuille (numéro et zone). Sur écran
+ * étroit, le N° et les colonnes secondaires sont omis (le PDF n'est pas concerné).
  * Les textes ne sont pas coupés ici : seule l'impression les coupe à la largeur de colonne (RG-05).
  */
-export function Apercu<L>({
+export function Apercu<L extends LigneApercu>({
   lignes,
   colonnes: toutesColonnes,
   libelle,
   legende,
   pied,
 }: ApercuProps<L>) {
-  const parPage = TABLEAU.lignes.nombre;
+  const reperes = useMemo(() => reperesDePage(lignes), [lignes]);
   const etroit = useEcranEtroit();
   // Sur écran étroit : ni N° ni colonnes secondaires (Constr.), pour garder Qté/PMP visibles.
   const afficherNumero = !etroit;
@@ -122,39 +143,42 @@ export function Apercu<L>({
           </tr>
         </thead>
         <tbody>
-          {lignes.map((ligne, index) => (
-            <Fragment key={index}>
-              {index > 0 && index % parPage === 0 && (
-                <tr aria-hidden="true">
-                  <td
-                    colSpan={nbColonnes}
-                    className="border-b border-border-strong bg-accent-glow/30 px-3 py-1.5 text-xs font-semibold tracking-[0.08em] text-accent uppercase"
-                  >
-                    Page {index / parPage + 1}
-                  </td>
-                </tr>
-              )}
-              <tr className="transition-colors duration-150 hover:bg-surface-strong">
-                {afficherNumero && (
-                  <td className={`${CELLULE} text-right text-fg-subtle tabular-nums`}>
-                    {index + 1}
-                  </td>
+          {lignes.map((ligne, index) => {
+            const repere = reperes.get(index);
+            return (
+              <Fragment key={index}>
+                {repere !== undefined && (
+                  <tr aria-hidden="true" data-testid="repere-page">
+                    <td
+                      colSpan={nbColonnes}
+                      className="border-b border-border-strong bg-accent-glow/30 px-3 py-1.5 text-xs font-semibold tracking-[0.08em] text-accent uppercase"
+                    >
+                      {repere}
+                    </td>
+                  </tr>
                 )}
-                {colonnes.map((colonne) => (
-                  <td
-                    key={colonne.intitule}
-                    className={[
-                      CELLULE,
-                      colonne.numerique ? 'text-right tabular-nums' : '',
-                      colonne.accent ? 'font-medium text-fg' : 'text-fg/85',
-                    ].join(' ')}
-                  >
-                    {colonne.valeur(ligne)}
-                  </td>
-                ))}
-              </tr>
-            </Fragment>
-          ))}
+                <tr className="transition-colors duration-150 hover:bg-surface-strong">
+                  {afficherNumero && (
+                    <td className={`${CELLULE} text-right text-fg-subtle tabular-nums`}>
+                      {index + 1}
+                    </td>
+                  )}
+                  {colonnes.map((colonne) => (
+                    <td
+                      key={colonne.intitule}
+                      className={[
+                        CELLULE,
+                        colonne.numerique ? 'text-right tabular-nums' : '',
+                        colonne.accent ? 'font-medium text-fg' : 'text-fg/85',
+                      ].join(' ')}
+                    >
+                      {colonne.valeur(ligne)}
+                    </td>
+                  ))}
+                </tr>
+              </Fragment>
+            );
+          })}
         </tbody>
         {pied?.(disposition)}
       </table>

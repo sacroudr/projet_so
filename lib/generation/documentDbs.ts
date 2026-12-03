@@ -1,10 +1,9 @@
 import fontkit from '@pdf-lib/fontkit';
 import { PDFDocument } from 'pdf-lib';
 import { preparerPolice, type PolicesDessin } from './dessinerPage';
-import { TABLEAU } from './gabarit';
 
 /*
- * Socle commun des PDF au gabarit DBS (demandes 1 et 2) : document, polices intégrées,
+ * Socle commun des PDF au gabarit DBS (demandes 1, 2 et 3) : document, polices intégrées,
  * métadonnées neutres, date de génération, pagination.
  */
 
@@ -29,30 +28,8 @@ export function formaterDateGeneration(date: Date): string {
   return `Le ${jour} à ${deuxChiffres(date.getHours())}:${deuxChiffres(date.getMinutes())}`;
 }
 
-export interface OptionsPagination {
-  /** Lignes par page ; 40 par défaut (RG-14, D2-08). */
-  parPage?: number;
-  /**
-   * true : une rangée « Valeur des écarts » suit la dernière ligne. Si la dernière page
-   * est pleine, elle part sur une page supplémentaire sans ligne article (comme DBS).
-   */
-  rangeeTotal?: boolean;
-}
-
-/**
- * Découpe en pages de 40 lignes ; au moins une page (en-tête seul si aucune ligne).
- * Avec `rangeeTotal`, ajoute une page vide si la dernière page n'a plus de place.
- */
-export function paginer<T>(lignes: readonly T[], options: OptionsPagination = {}): T[][] {
-  const { parPage = TABLEAU.lignes.nombre, rangeeTotal = false } = options;
-  if (lignes.length === 0) return [[]];
-  const pages: T[][] = [];
-  for (let debut = 0; debut < lignes.length; debut += parPage) {
-    pages.push(lignes.slice(debut, debut + parPage));
-  }
-  if (rangeeTotal && lignes.length % parPage === 0) pages.push([]);
-  return pages;
-}
+// Pagination (module léger, partagé avec l'écran) : réexportée pour les appelants historiques.
+export { paginer, paginerParZone, type OptionsPagination, type PageZone } from './pagination';
 
 /** Document pdf-lib prêt à dessiner : polices Arimo sous-ensemblées, titre et métadonnées neutres. */
 export async function creerDocumentDbs(

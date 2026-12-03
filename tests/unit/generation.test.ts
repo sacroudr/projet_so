@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { versLigneComptage } from '@/lib/domain/mapping';
 import { nomFichierSortie } from '@/lib/domain/site';
 import { trierLignes } from '@/lib/domain/tri';
+import { cleZone, libelleZone } from '@/lib/domain/zone';
 import type { EnTeteInventaire, LigneComptage, ResultatLecture } from '@/lib/domain/types';
 import { ErreurLecture } from '@/lib/erreurs';
 import type { ElementTexte, PageTexte } from '@/lib/extraction/elementsTexte';
@@ -34,6 +35,7 @@ import {
   formaterDateGeneration,
   genererListeComptage,
   paginer,
+  paginerParZone,
   type ListeComptage,
   type PolicesListe,
 } from '@/lib/generation/genererListeComptage';
@@ -113,6 +115,19 @@ function nbRangeesRemplies(page: PageTexte): number {
   return n;
 }
 
+/** Références imprimées sur la page, dans l'ordre des rangées. */
+const referencesPage = (page: PageTexte): string[] =>
+  Array.from({ length: nbRangeesRemplies(page) }, (_, i) => cellule(page, i, 'reference'));
+
+/** Libellés de zone imprimés sur la ligne de « Page n° » (« Zone B », « Sans casier »). */
+function zonesImprimees(page: PageTexte): string[] {
+  const y = PAGE.hauteur - ENTETE.zone.position.y;
+  return page.elements
+    .filter((e) => Math.abs(e.y - y) < TOLERANCE_Y)
+    .map((e) => e.texte.trim())
+    .filter((t) => /^(Zone \S+|Sans casier)$/.test(t));
+}
+
 /** Éléments du libellé « Valeur des écarts » sur la page. */
 const libellesValeurEcarts = (page: PageTexte): ElementTexte[] =>
   page.elements.filter((e) => e.texte.trim() === VALEUR_ECARTS.libelle);
@@ -154,12 +169,14 @@ function pagesDe(nom: string): PageTexte[] {
   return pages;
 }
 
-describe('génération — nombre de pages', () => {
+describe('génération — nombre de pages (une zone par feuille, 03/12/2026)', () => {
   it.each([
-    ['exemple3', 38, 1],
-    // 240 = 6 × 40 : la Valeur des écarts part sur une 7e page, comme dans l'état DBS.
-    ['exemple2', 240, 7],
-    ['exemple1', 646, 17],
+    // Sans casier 5 · A 14 · V 2 · Z 17 (avant les zones : 1 page).
+    ['exemple3', 38, 4],
+    // Sans casier 3 · A 11 · C 41 (2 p.) · D 22 · V 46 (2 p.) · W 1 · X 1 · Z 115 (3 p.) ; avant : 7.
+    ['exemple2', 240, 12],
+    // Sans casier 202 (6 p.) · B 170 (5 p.) · C, D, E, F, G, V, W · Z 203 (6 p.) ; avant : 17.
+    ['exemple1', 646, 24],
   ])('%s : %i articles → %i page(s)', (nom, articles, nbPages) => {
     expect(listes[nom]?.nbArticles).toBe(articles);
     expect(listes[nom]?.nbPages).toBe(nbPages);
@@ -181,6 +198,50 @@ describe('génération — nombre de pages', () => {
     expect(nbRangeesRemplies(derniere)).toBe(nbLignes - (nbPages - 1) * TABLEAU.lignes.nombre);
   });
 
+  it('exemple1 : zones et lignes par feuille', () => {
+    const resume = pagesDe('exemple1').map(
+      (page) => `${zonesImprimees(page).join('+')}:${nbRangeesRemplies(page)}`,
+    );
+    expect(resume).toEqual([
+      ...Array.from({ length: 5 }, () => 'Sans casier:40'),
+      'Sans casier:2',
+      ...Array.from({ length: 4 }, () => 'Zone B:40'),
+      'Zone B:10',
+      'Zone C:1',
+      'Zone D:7',
+      'Zone E:36',
+      'Zone F:1',
+      'Zone G:6',
+      'Zone V:19',
+      'Zone W:1',
+      ...Array.from({ length: 5 }, () => 'Zone Z:40'),
+      'Zone Z:3',
+    ]);
+  });
+
+  it.each(['exemple1', 'exemple2', 'exemple3'])(
+    '%s : chaque feuille ne porte qu’une zone, imprimée, et les lignes sont dans l’ordre du tri',
+    (nom) => {
+      const lecture = lectures[nom];
+      if (lecture === undefined) throw new Error(nom);
+      const triees = trierLignes(lecture.lignes.map(versLigneComptage));
+      const pages = pagesDe(nom);
+      expect(pages.flatMap(referencesPage)).toEqual(triees.map((l) => l.reference));
+      const attendues = paginerParZone(triees, { rangeeTotal: true });
+      expect(pages).toHaveLength(attendues.length);
+      pages.forEach((page, i) => {
+        const zone = attendues[i]?.zone ?? null;
+        if (zone === null) throw new Error('zone');
+        expect(zonesImprimees(page)).toEqual([libelleZone(zone)]);
+        const casiers = Array.from({ length: nbRangeesRemplies(page) }, (_, r) =>
+          cellule(page, r, 'casier'),
+        );
+        // Casier coupé à la largeur de colonne : sa 1re lettre, donc sa zone, est toujours imprimée.
+        expect(new Set(casiers.map(cleZone))).toEqual(new Set(casiers.length > 0 ? [zone] : []));
+      });
+    },
+  );
+
   it('paginer : au moins une page, découpe par 40', () => {
     expect(paginer([])).toEqual([[]]);
     expect(paginer(Array.from({ length: 41 }, (_, i) => i)).map((p) => p.length)).toEqual([40, 1]);
@@ -200,9 +261,9 @@ describe('génération — nombre de pages', () => {
 
 describe('génération — Valeur des écarts', () => {
   it.each([
-    ['exemple3', '42,32', 38],
-    ['exemple2', '-4 128,53', 0],
-    ['exemple1', '-37 087,00', 6],
+    ['exemple3', '42,32', 17], // zone Z : 17 lignes
+    ['exemple2', '-4 128,53', 35], // zone Z : 115 = 40 + 40 + 35
+    ['exemple1', '-37 087,00', 3], // zone Z : 203 = 5 × 40 + 3
   ])(
     '%s : « Valeur des écarts %s » sous la dernière ligne de la dernière page uniquement',
     (nom, montant, lignesDernierePage) => {
@@ -217,15 +278,35 @@ describe('génération — Valeur des écarts', () => {
     },
   );
 
-  it('exemple 2 : la 7e page ne porte que l’en-tête, les intitulés et la Valeur des écarts', () => {
-    const derniere = pagesDe('exemple2').at(-1);
+  it('dernière zone pleine (40 lignes) : page supplémentaire de la même zone, avec la seule Valeur des écarts', async () => {
+    const lignes = [
+      ...Array.from({ length: 3 }, (_, i) => ligne(i + 1, { casier: 'A01' })),
+      ...Array.from({ length: 40 }, (_, i) => ligne(i + 4, { casier: 'Z01' })),
+    ];
+    const pages = await chargerDonnees(await generer(lignes, -412853));
+    expect(pages).toHaveLength(3);
+    expect(pages.map((p) => nbRangeesRemplies(p))).toEqual([3, 40, 0]);
+    expect(pages.map(zonesImprimees)).toEqual([['Zone A'], ['Zone Z'], ['Zone Z']]);
+    const derniere = pages.at(-1);
     if (derniere === undefined) throw new Error('page');
     const t = textes(derniere);
-    expect(t).toContain('Page n° 7');
+    expect(t).toContain('Page n° 3');
     expect(t).toContain('LISTE DE COMPTAGE');
     expect(t).toContain('PMP');
     expect(t).not.toContain('Qté compt');
     expect(montantValeurEcarts(derniere, 0)).toBe('-4 128,53');
+    pages.slice(0, -1).forEach((page) => expect(libellesValeurEcarts(page)).toEqual([]));
+  });
+
+  it('une zone pleine avant la dernière : pas de page supplémentaire, Valeur des écarts sous la dernière zone', async () => {
+    const lignes = [
+      ...Array.from({ length: 40 }, (_, i) => ligne(i + 1, { casier: 'A01' })),
+      ligne(41, { casier: 'Z01' }),
+    ];
+    const pages = await chargerDonnees(await generer(lignes, 4232));
+    expect(pages.map((p) => nbRangeesRemplies(p))).toEqual([40, 1]);
+    expect(montantValeurEcarts(pages[1] as PageTexte, 1)).toBe('42,32');
+    expect(libellesValeurEcarts(pages[0] as PageTexte)).toEqual([]);
   });
 
   it('montant en gras, aligné à droite comme les PMP ; cadre Casier → bord droit', async () => {
@@ -287,13 +368,14 @@ describe('génération — Valeur des écarts', () => {
   it('construireListeComptage : valeur null → pas de rangée, nbPages sans page supplémentaire', async () => {
     const lecture = lectures.exemple2;
     if (lecture === undefined) throw new Error('exemple2');
+    // Dernière zone d'exemple2 (Z, 35 lignes sur sa dernière feuille) : 12 pages avec ou sans valeur.
     const liste = await construireListeComptage(
       { ...lecture, valeurEcartsCentimes: null },
       { dateGeneration: DATE_GENERATION, polices },
     );
-    expect(liste.nbPages).toBe(6);
+    expect(liste.nbPages).toBe(12);
     const pages = await chargerDonnees(liste.octets);
-    expect(pages).toHaveLength(6);
+    expect(pages).toHaveLength(12);
     pages.forEach((page) => expect(libellesValeurEcarts(page)).toEqual([]));
   });
 
@@ -329,6 +411,7 @@ describe('génération — en-tête, cadres et pied de page', () => {
       expect(t).toContain('LISTE DE COMPTAGE');
       expect(t).toContain(lecture.entete.dateInventaire);
       expect(t).toContain(`Page n° ${i + 1}`);
+      expect(zonesImprimees(page)).toHaveLength(1);
       for (const filtre of FILTRES.lignes) expect(t).toContain(filtre.texte);
       for (const libelle of CADRE_COMPTAGE_SIGNATURE.textes) expect(t).toContain(libelle.texte);
       expect(t).toContain(lecture.entete.piedGauche);
@@ -342,9 +425,44 @@ describe('génération — en-tête, cadres et pied de page', () => {
     const listing = page.elements.filter((e) => e.texte.startsWith('Comptage n°'));
     expect(listing.map((e) => e.texte.trim())).toEqual(['Comptage n°']);
     const yListing = listing[0]?.y ?? 0;
-    // Rien d'autre sur la ligne, à gauche de « Page n° ».
+    // Sur la ligne : « Comptage n° », la zone de la feuille (03/12/2026) et « Page n° ».
     const memeLigne = page.elements.filter((e) => Math.abs(e.y - yListing) < TOLERANCE_Y);
-    expect(memeLigne.map((e) => e.texte.trim()).sort()).toEqual(['Comptage n°', 'Page n° 1']);
+    expect(memeLigne.map((e) => e.texte.trim()).sort()).toEqual([
+      'Comptage n°',
+      'Page n° 1',
+      'Sans casier',
+    ]);
+  });
+
+  it('« Zone X » : gras 10 pt comme « Page n° », centré sur la page entre « Comptage n° » et « Page n° »', async () => {
+    const page = pagesDe('exemple3')[1];
+    if (page === undefined) throw new Error('page');
+    const y = PAGE.hauteur - ENTETE.zone.position.y;
+    const ligneZone = page.elements.filter((e) => Math.abs(e.y - y) < TOLERANCE_Y);
+    const trouver = (motif: RegExp) => {
+      const element = ligneZone.find((e) => motif.test(e.texte.trim()));
+      if (element === undefined) throw new Error(String(motif));
+      return element;
+    };
+    const comptage = trouver(/^Comptage n°/);
+    const zone = trouver(/^Zone A$/);
+    const numero = trouver(/^Page n° 2$/);
+    expect(zone.x).toBeGreaterThan(comptage.x + comptage.largeur);
+    expect(zone.x + zone.largeur).toBeLessThan(numero.x);
+    expect(zone.x + zone.largeur / 2).toBeCloseTo(PAGE.largeur / 2, 0);
+    expect(zone.hauteur).toBeCloseTo(numero.hauteur, 1);
+    const document = await PDFDocument.create();
+    document.registerFontkit(fontkit);
+    const gras = await document.embedFont(polices.bold);
+    expect(zone.largeur).toBeCloseTo(
+      gras.widthOfTextAtSize('Zone A', ENTETE.page.position.taille),
+      0,
+    );
+    expect(ENTETE.zone.position).toMatchObject({
+      y: ENTETE.page.position.y,
+      taille: ENTETE.page.position.taille,
+      graisse: ENTETE.page.position.graisse,
+    });
   });
 
   it('date de génération : « Le jj/mm/aaaa à hh:mm », heure locale', () => {
@@ -423,13 +541,15 @@ describe('génération — tableau', () => {
   });
 
   it('Qté compt absente (exemple 3) : rien d’imprimé entre Casier et PMP, Désignation élargie', () => {
-    const page = pagesDe('exemple3')[0];
+    // 330058 (A02B00) est sur la 2e feuille, celle de la zone A.
+    const page = pagesDe('exemple3')[1];
     if (page === undefined) throw new Error('page');
     const lecture = lectures.exemple3;
     if (lecture === undefined) throw new Error('exemple3');
     const triees = trierLignes(lecture.lignes.map(versLigneComptage));
     triees.forEach((l) => expect(l).not.toHaveProperty('qteComptCentiemes'));
-    const index = triees.findIndex((l) => l.reference === '330058');
+    const index = referencesPage(page).indexOf('330058');
+    expect(index).toBeGreaterThanOrEqual(0);
     // 330058 : Qté compt 3,00 dans l'état d'écarts, plus imprimée ; PMP 10,60 seul montant.
     expect(cellule(page, index, 'designation')).toBe('LYRE HAUTE PRESSION 70 CM');
     expect(cellule(page, index, 'casier')).toBe('A02B00');
@@ -444,14 +564,16 @@ describe('génération — tableau', () => {
   });
 
   it('exemple 3 : 5 articles sans casier en tête, puis A02A00…, dernier A0007713 (RG-09)', () => {
-    const page = pagesDe('exemple3')[0];
-    if (page === undefined) throw new Error('page');
-    const casiers = Array.from({ length: 38 }, (_, i) => cellule(page, i, 'casier'));
-    const references = Array.from({ length: 38 }, (_, i) => cellule(page, i, 'reference'));
+    const pages = pagesDe('exemple3');
+    expect(pages.map((p) => nbRangeesRemplies(p))).toEqual([5, 14, 2, 17]);
+    const casiers = pages.flatMap((page) =>
+      Array.from({ length: nbRangeesRemplies(page) }, (_, i) => cellule(page, i, 'casier')),
+    );
+    const references = pages.flatMap(referencesPage);
     expect(casiers.slice(0, 5)).toEqual(['', '', '', '', '']);
     expect(casiers[5]).toBe('A02A00');
     expect(references.at(-1)).toBe('A0007713');
-    expect(nbRangeesRemplies(page)).toBe(38);
+    expect(references).toHaveLength(38);
 
     const lecture = lectures.exemple3;
     if (lecture === undefined) throw new Error('exemple3');
@@ -495,7 +617,8 @@ describe('génération — tableau', () => {
   it('dernière page : seules les rangées utilisées (+ Valeur des écarts) sont quadrillées', () => {
     const derniere = pagesDe('exemple1').at(-1);
     if (derniere === undefined) throw new Error('page');
-    const utilisees = 646 - 16 * TABLEAU.lignes.nombre;
+    // Dernière zone (Z) : 203 lignes = 5 feuilles pleines + 3.
+    const utilisees = 203 - 5 * TABLEAU.lignes.nombre;
     expect(nbRangeesRemplies(derniere)).toBe(utilisees);
     // Les traits du tableau s'arrêtent sous la rangée « Valeur des écarts » (index = utilisees).
     const basTraits = Math.max(
@@ -589,7 +712,7 @@ describe('génération — fichier', () => {
     expect(document.getKeywords()).toBeUndefined();
     // Les deux TTF complets pèsent ~ 940 Ko : un sous-ensemble est indispensable.
     expect(octets.length).toBeLessThan(60 * 1024);
-    expect((listes.exemple1?.octets.length ?? Infinity) / 17).toBeLessThan(20 * 1024);
+    expect((listes.exemple1?.octets.length ?? Infinity) / 24).toBeLessThan(20 * 1024);
   });
 
   it('PDF A4 portrait', async () => {

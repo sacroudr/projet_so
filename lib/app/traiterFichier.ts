@@ -7,7 +7,8 @@ import { chargerPdf, TAILLE_MAX_OCTETS } from '../extraction/chargerPdf';
 import type { PageTexte } from '../extraction/elementsTexte';
 import { lireEcarts } from '../extraction/lireEcarts';
 import type { ChargeurPdfjs } from '../extraction/pdfjs';
-import { FICHIERS_POLICE, TABLEAU } from '../generation/gabarit';
+import { FICHIERS_POLICE } from '../generation/gabarit';
+import { paginerParZone } from '../generation/pagination';
 import type { ListeComptage, PolicesListe } from '../generation/genererListeComptage';
 import { MESSAGES, type CodeMessage, type DocumentDbs } from '../messages';
 import { controler, estBloquant, verifierArticlesPresents } from '../validation/controles';
@@ -90,14 +91,12 @@ export function choisirFichier<T>(
 }
 
 /**
- * Nombre de pages de la liste, identique à `paginer` (génération) : 40 lignes par page, et
- * une page de plus si la rangée « Valeur des écarts » ne tient pas sur une dernière page pleine.
+ * Nombre de pages de la liste (lignes triées), calculé par la même fonction que la génération
+ * (`paginerParZone`) : une zone par feuille, 40 lignes au plus par feuille, et une page de plus
+ * si la rangée de total ne tient pas sur une dernière feuille pleine.
  */
-export function nbPagesSortie(nbLignes: number, rangeeTotal = false): number {
-  const parPage = TABLEAU.lignes.nombre;
-  const pagesLignes = Math.max(1, Math.ceil(nbLignes / parPage));
-  const pageSupplementaire = rangeeTotal && nbLignes > 0 && nbLignes % parPage === 0;
-  return pagesLignes + (pageSupplementaire ? 1 : 0);
+export function nbPagesSortie(lignes: readonly { casier: string }[], rangeeTotal = false): number {
+  return paginerParZone(lignes, { rangeeTotal }).length;
 }
 
 /**
@@ -128,7 +127,7 @@ export function analyserLecture(lecture: ResultatLecture): ResultatTraitement {
     recapitulatif: {
       nbArticles: lignes.length,
       nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-      nbPages: nbPagesSortie(lignes.length, lecture.valeurEcartsCentimes !== null),
+      nbPages: nbPagesSortie(lignes, lecture.valeurEcartsCentimes !== null),
       dateInventaire: lecture.entete.dateInventaire,
       site: extraireSite(lecture.entete.piedGauche),
       valeurEcartsCentimes: lecture.valeurEcartsCentimes,
@@ -237,7 +236,7 @@ export async function genererListe(
   });
 }
 
-/** Texte du récapitulatif : « 646 articles · 202 sans casier · 17 pages ». */
+/** Texte du récapitulatif : « 646 articles · 202 sans casier · 24 pages ». */
 export function formaterRecapitulatif(
   recap: Pick<Recapitulatif, 'nbArticles' | 'nbSansCasier' | 'nbPages'>,
 ): string {

@@ -9,15 +9,16 @@ import { dessinerPage } from './dessinerPage';
 import {
   creerDocumentDbs,
   formaterDateGeneration,
-  paginer,
   type ListeComptage,
   type PolicesListe,
 } from './documentDbs';
+import { paginerParZone } from './pagination';
 import { PAGE } from './gabarit';
 
 export {
   formaterDateGeneration,
   paginer,
+  paginerParZone,
   type ListeComptage,
   type OptionsPagination,
   type PolicesListe,
@@ -37,7 +38,10 @@ export interface ParametresGeneration {
   polices: PolicesListe;
 }
 
-/** Génère le PDF « LISTE DE COMPTAGE » (pdf-lib + fontkit, polices sous-ensemblées), 40 lignes par page. */
+/**
+ * Génère le PDF « LISTE DE COMPTAGE » (pdf-lib + fontkit, polices sous-ensemblées) : une zone
+ * par feuille, 40 lignes au plus par feuille (paginerParZone).
+ */
 export async function genererListeComptage(parametres: ParametresGeneration): Promise<Uint8Array> {
   const { entete, lignes, valeurEcartsCentimes, dateGeneration, polices } = parametres;
 
@@ -48,8 +52,8 @@ export async function genererListeComptage(parametres: ParametresGeneration): Pr
   );
 
   const dateAffichee = formaterDateGeneration(dateGeneration);
-  const pages = paginer(lignes, { rangeeTotal: valeurEcartsCentimes !== null });
-  pages.forEach((lignesPage, index) => {
+  const pages = paginerParZone(lignes, { rangeeTotal: valeurEcartsCentimes !== null });
+  pages.forEach(({ zone, lignes: lignesPage }, index) => {
     const page = document.addPage([PAGE.largeur, PAGE.hauteur]);
     const estDerniere = index === pages.length - 1;
     dessinerPage(
@@ -59,6 +63,7 @@ export async function genererListeComptage(parametres: ParametresGeneration): Pr
         entete,
         dateGeneration: dateAffichee,
         lignes: lignesPage,
+        zone,
         valeurEcartsCentimes: estDerniere ? valeurEcartsCentimes : null,
       },
       policesDessin,
@@ -95,6 +100,6 @@ export async function construireListeComptage(
     octets,
     nomFichier: nomFichierSortie(resultat.entete),
     nbArticles: lignes.length,
-    nbPages: paginer(lignes, { rangeeTotal: valeurEcartsCentimes !== null }).length,
+    nbPages: paginerParZone(lignes, { rangeeTotal: valeurEcartsCentimes !== null }).length,
   };
 }

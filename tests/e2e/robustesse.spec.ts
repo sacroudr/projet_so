@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
 import { PDFDocument } from 'pdf-lib';
+import { JEU_ECARTS } from '../../lib/generation/gabarit';
 import { MESSAGES } from '../../lib/messages';
 import {
   LIGNES_MAX_PAR_PAGE,
@@ -20,6 +21,7 @@ import {
   pdfProtege,
   type PageSynth,
 } from '../unit/robustesse-outils';
+import { verifierFeuillesParZone } from './outils';
 
 const dossierFixtures = fileURLToPath(new URL('../fixtures/', import.meta.url));
 const dossierCaptures = fileURLToPath(new URL('../../../sorties/apercus/', import.meta.url));
@@ -178,13 +180,13 @@ test.describe('robustesse du parcours', () => {
   test('redépôt après un succès : aucun résidu du premier fichier', async ({ page }) => {
     await deposerFixture(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '38 articles · 5 sans casier · 1 page',
+      '38 articles · 5 sans casier · 4 pages',
     );
 
     await page.getByRole('button', { name: 'Traiter un autre fichier' }).click();
     await deposerFixture(page, 'exemple2.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '240 articles · 3 sans casier · 7 pages',
+      '240 articles · 3 sans casier · 12 pages',
       { timeout: 20_000 },
     );
     await expect(page.getByTestId('date-inventaire')).toHaveText('14/09/2026 à 07:38');
@@ -194,15 +196,22 @@ test.describe('robustesse du parcours', () => {
     await expect(page.getByText('exemple3.pdf')).toHaveCount(0);
 
     const apercu = page.getByRole('region', { name: 'Aperçu de la liste de comptage' });
-    // 240 articles + 5 séparateurs « Page n » (aria-hidden) entre les 6 pages d'articles
-    // (la 7e page imprimée ne porte que la Valeur des écarts, en pied d'aperçu).
+    // 240 articles + un repère « Page n · zone » (aria-hidden) au début de chacune des 12 feuilles
+    // (une zone par feuille ; la Valeur des écarts suit la dernière ligne, en pied d'aperçu).
     await expect(apercu.locator('tbody tr:not([aria-hidden="true"])')).toHaveCount(240);
     await expect(apercu.locator('tbody tr[aria-hidden="true"]')).toHaveText([
-      'Page 2',
-      'Page 3',
-      'Page 4',
-      'Page 5',
-      'Page 6',
+      'Page 1 · Sans casier',
+      'Page 2 · Zone A',
+      'Page 3 · Zone C',
+      'Page 4 · Zone C',
+      'Page 5 · Zone D',
+      'Page 6 · Zone V',
+      'Page 7 · Zone V',
+      'Page 8 · Zone W',
+      'Page 9 · Zone X',
+      'Page 10 · Zone Z',
+      'Page 11 · Zone Z',
+      'Page 12 · Zone Z',
     ]);
     // Références propres à exemple3, absentes d'exemple2.
     for (const reference of ['RD 082 080 0', '55560000', 'A0000525']) {
@@ -213,8 +222,22 @@ test.describe('robustesse du parcours', () => {
     await page.getByRole('button', { name: 'Télécharger la liste de comptage' }).click();
     const telechargement = await attente;
     expect(telechargement.suggestedFilename()).toBe('liste_de_comptage_SECLIN.pdf');
-    const octets = readFileSync(await telechargement.path());
-    expect((await PDFDocument.load(octets)).getPageCount()).toBe(7);
+    const octets = new Uint8Array(readFileSync(await telechargement.path()));
+    expect((await PDFDocument.load(octets)).getPageCount()).toBe(12);
+    await verifierFeuillesParZone(octets, JEU_ECARTS, [
+      'Sans casier:3',
+      'Zone A:11',
+      'Zone C:40',
+      'Zone C:1',
+      'Zone D:22',
+      'Zone V:40',
+      'Zone V:6',
+      'Zone W:1',
+      'Zone X:1',
+      'Zone Z:40',
+      'Zone Z:40',
+      'Zone Z:35',
+    ]);
   });
 
   test('redépôt après des anomalies puis une erreur : l’écran repart propre', async ({ page }) => {
@@ -229,7 +252,7 @@ test.describe('robustesse du parcours', () => {
 
     await deposerFixture(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '38 articles · 5 sans casier · 1 page',
+      '38 articles · 5 sans casier · 4 pages',
     );
     await expect(page.getByRole('heading', { name: 'Liste non générée' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Fichier refusé' })).toHaveCount(0);
@@ -255,7 +278,7 @@ test.describe('robustesse du parcours', () => {
     // Le même fichier, redéposé, est retraité (l'input a bien été vidé).
     await deposerFixture(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '38 articles · 5 sans casier · 1 page',
+      '38 articles · 5 sans casier · 4 pages',
     );
   });
 
@@ -293,7 +316,7 @@ test.describe('robustesse du parcours', () => {
     const debut = Date.now();
     await deposerFixture(page, 'exemple1.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
-      '646 articles · 202 sans casier · 17 pages',
+      '646 articles · 202 sans casier · 24 pages',
       { timeout: 10_000 },
     );
     const lecture = Date.now() - debut;

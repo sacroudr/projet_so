@@ -6,6 +6,10 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, type ConsoleMessage, type Page, type Request } from '@playwright/test';
+import { cleZone } from '../../lib/domain/zone';
+import { chargerPdf } from '../../lib/extraction/chargerPdf';
+import { chargeurNode } from '../../lib/extraction/pdfjsNode';
+import { ENTETE, PAGE, TABLEAU, yBasLigne, type JeuColonnes } from '../../lib/generation/gabarit';
 
 export const dossierFixtures = fileURLToPath(new URL('../fixtures/', import.meta.url));
 /** Captures d'écran relues à la main (hors du projet, à côté des aperçus PDF). */
@@ -135,3 +139,81 @@ export async function espionnerImpressionCadre(page: Page): Promise<void> {
 
 export const impressionsCadre = (page: Page): Promise<number> =>
   page.evaluate(() => (window as Window & { __impressionsCadre?: number }).__impressionsCadre ?? 0);
+
+/** Ce qu'imprime une feuille d'une liste générée, relu dans le PDF téléchargé. */
+export interface FeuilleRelue {
+  /** Libellés de zone sur la ligne de « Page n° » (« Zone B », « Sans casier ») : un seul attendu. */
+  zones: string[];
+  /** Zones (cleZone) des casiers imprimés dans la colonne Casier de la feuille. */
+  zonesCasiers: string[];
+  /** Nombre de rangées articles (références imprimées). */
+  nbLignes: number;
+}
+
+const TOLERANCE_Y = 1;
+const MOTIF_ZONE = /^(Zone \S+|Sans casier)$/;
+
+/**
+ * Relit chaque feuille du PDF téléchargé (pdf.js côté Node) : zone imprimée en tête, et zone de
+ * chaque casier du tableau (colonnes de `jeu`), pour vérifier « une seule zone par feuille ».
+ */
+export async function relireFeuilles(
+  octets: Uint8Array,
+  jeu: JeuColonnes,
+): Promise<FeuilleRelue[]> {
+  const colonne = (cle: string) => {
+    const trouvee = jeu.colonnes.find((c) => c.cle === cle);
+    if (trouvee === undefined) throw new Error(`colonne ${cle} absente du jeu`);
+    return trouvee;
+  };
+  const casier = colonne('casier');
+  const reference = colonne('reference');
+  const yZone = PAGE.hauteur - ENTETE.zone.position.y;
+  const pages = await chargerPdf(octets, { chargeur: chargeurNode });
+  return pages.map((page) => {
+    const textesRangee = (index: number, c: { xGauche: number; xDroite: number }) => {
+      const y = PAGE.hauteur - (yBasLigne(index) + TABLEAU.lignes.decalageTexte);
+      return page.elements
+        .filter((e) => {
+          const milieu = e.x + e.largeur / 2;
+          return Math.abs(e.y - y) < TOLERANCE_Y && milieu > c.xGauche && milieu < c.xDroite;
+        })
+        .map((e) => e.texte)
+        .join('')
+        .trim();
+    };
+    let nbLignes = 0;
+    while (nbLignes < TABLEAU.lignes.nombre && textesRangee(nbLignes, reference) !== '') nbLignes++;
+    return {
+      zones: page.elements
+        .filter((e) => Math.abs(e.y - yZone) < TOLERANCE_Y && MOTIF_ZONE.test(e.texte.trim()))
+        .map((e) => e.texte.trim()),
+      zonesCasiers: [
+        ...new Set(Array.from({ length: nbLignes }, (_, i) => cleZone(textesRangee(i, casier)))),
+      ],
+      nbLignes,
+    };
+  });
+}
+
+/**
+ * Contrôle « une zone par feuille » d'un PDF téléchargé : chaque feuille porte exactement un
+ * libellé de zone, ses casiers sont tous de cette zone, et la suite des feuilles est `attendu`
+ * (« Zone B:40 » = zone imprimée et nombre de rangées articles).
+ */
+export async function verifierFeuillesParZone(
+  octets: Uint8Array,
+  jeu: JeuColonnes,
+  attendu: readonly string[],
+): Promise<void> {
+  const feuilles = await relireFeuilles(octets, jeu);
+  for (const [index, feuille] of feuilles.entries()) {
+    expect(feuille.zones, `feuille ${index + 1} : une seule zone imprimée`).toHaveLength(1);
+    const [libelle = ''] = feuille.zones;
+    const cle = libelle === 'Sans casier' ? '' : libelle.replace(/^Zone /, '');
+    if (feuille.nbLignes > 0) {
+      expect(feuille.zonesCasiers, `feuille ${index + 1} : casiers de la zone`).toEqual([cle]);
+    }
+  }
+  expect(feuilles.map((f) => `${f.zones.join('+')}:${f.nbLignes}`)).toEqual(attendu);
+}

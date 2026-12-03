@@ -1,8 +1,8 @@
 /**
  * Demande 3 : génère le fichier d'or tests/attendus/n3.json (filtre N°3 sur exemple{1,2,3}).
  * Usage : npx tsx scripts/generer-attendus-n3.ts
- * Le fichier produit doit être VÉRIFIÉ contre demande3-requirements.md §3 (161 / 66 / 1
- * retenus, 485 / 174 / 37 écartés) avant d'être accepté : il fige ensuite le filtre,
+ * Le fichier produit doit être VÉRIFIÉ contre demande3-requirements.md §3 (seuil 100 € du
+ * 03/12/2026 : 193 / 81 / 2 retenus, 453 / 159 / 36 écartés) avant d'être accepté : il fige ensuite le filtre,
  * le tri et les textes imprimés (Qté compt, Mont. Ecart) pour la non-régression.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,8 @@ import { chargerPdf } from '../lib/extraction/chargerPdf';
 import { lireEcarts } from '../lib/extraction/lireEcarts';
 import { formaterCentimes } from '../lib/extraction/nombres';
 import { chargeurNode } from '../lib/extraction/pdfjsNode';
-import { paginer } from '../lib/generation/documentDbs';
+import { libelleZone } from '../lib/domain/zone';
+import { paginerParZone } from '../lib/generation/pagination';
 
 const racine = fileURLToPath(new URL('..', import.meta.url));
 const EXEMPLES = ['exemple1', 'exemple2', 'exemple3'] as const;
@@ -33,7 +34,11 @@ for (const nom of EXEMPLES) {
     nbRetenus: lignes.length,
     nbEcartes: nbEcartees,
     nbSansCasier: lignes.filter((l) => l.casier.trim() === '').length,
-    nbPages: paginer(lignes).length,
+    // Une zone par feuille (03/12/2026) : « Zone B : 16 lignes », une entrée par feuille.
+    nbPages: paginerParZone(lignes).length,
+    pages: paginerParZone(lignes).map(
+      ({ zone, lignes: l }) => `${zone === null ? '' : libelleZone(zone)} : ${l.length}`,
+    ),
     ecartes: lecture.lignes
       .filter((l) => !estRetenuN3(l))
       .map((l) => ({

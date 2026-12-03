@@ -57,7 +57,7 @@ describe('choisirFichier', () => {
 });
 
 describe('traiterFichiers', () => {
-  it('exemple3 : 38 articles, 5 sans casier, 1 page, tri RG-09', async () => {
+  it('exemple3 : 38 articles, 5 sans casier, 4 pages (une par zone), tri RG-09', async () => {
     const progression: [number, number][] = [];
     const resultat = succes(
       await traiterFichiers([fichier('exemple3.pdf', lireFixture('exemple3.pdf'))], {
@@ -68,13 +68,13 @@ describe('traiterFichiers', () => {
     expect(resultat.recapitulatif).toEqual({
       nbArticles: 38,
       nbSansCasier: 5,
-      nbPages: 1,
+      nbPages: 4, // Sans casier · Zone A · Zone V · Zone Z
       dateInventaire: 'Inventaire du 14/09/2026 à 07:32',
       site: "CAMPING CAR DE L'ODON",
       valeurEcartsCentimes: 4232,
     });
     expect(formaterRecapitulatif(resultat.recapitulatif)).toBe(
-      '38 articles · 5 sans casier · 1 page',
+      '38 articles · 5 sans casier · 4 pages',
     );
     expect(resultat.lignes.slice(0, 5).map((l) => l.reference)).toEqual([
       '55560000',
@@ -193,14 +193,17 @@ describe('analyserLecture', () => {
 });
 
 describe('nbPagesSortie', () => {
+  /** n lignes d'une même zone (casier « B01 »). */
+  const zoneB = (n: number) => Array.from({ length: n }, () => ({ casier: 'B01' }));
+
   it.each([
     [0, 1],
     [38, 1],
     [40, 1],
     [41, 2],
     [646, 17],
-  ])('%i lignes → %i pages', (lignes, pages) => {
-    expect(nbPagesSortie(lignes)).toBe(pages);
+  ])('une seule zone : %i lignes → %i pages', (lignes, pages) => {
+    expect(nbPagesSortie(zoneB(lignes))).toBe(pages);
   });
 
   it.each([
@@ -209,8 +212,19 @@ describe('nbPagesSortie', () => {
     [40, 2],
     [240, 7],
     [646, 17],
-  ])('%i lignes + Valeur des écarts → %i pages', (lignes, pages) => {
-    expect(nbPagesSortie(lignes, true)).toBe(pages);
+  ])('une seule zone : %i lignes + Valeur des écarts → %i pages', (lignes, pages) => {
+    expect(nbPagesSortie(zoneB(lignes), true)).toBe(pages);
+  });
+
+  it('une feuille par zone : 3 sans casier + 41 en B + 2 en Z → 1 + 2 + 1 = 4 pages', () => {
+    const lignes = [
+      ...Array.from({ length: 3 }, () => ({ casier: '' })),
+      ...zoneB(41),
+      { casier: 'Z01' },
+      { casier: 'Z14/X' },
+    ];
+    expect(nbPagesSortie(lignes)).toBe(4);
+    expect(nbPagesSortie(lignes, true)).toBe(4);
   });
 });
 
@@ -218,19 +232,20 @@ describe('analyserLecture — récapitulatif', () => {
   const lecture = (): ResultatLecture =>
     lireAttendu<{ resultat: ResultatLecture }>('exemple2.json').resultat;
 
-  it('exemple2 : 240 articles, site « SECLIN », Valeur des écarts lue, 7 pages', () => {
+  it('exemple2 : 240 articles, site « SECLIN », Valeur des écarts lue, 12 pages (une zone par feuille)', () => {
     const resultat = succes(analyserLecture(lecture()));
     expect(resultat.recapitulatif).toMatchObject({
       nbArticles: 240,
-      nbPages: 7,
+      nbPages: 12,
       site: 'SECLIN',
       valeurEcartsCentimes: -412853,
     });
   });
 
   it('Valeur des écarts absente : null, pas de page supplémentaire', () => {
+    // La dernière zone (Z) finit sur une feuille de 35 lignes : 12 pages avec ou sans valeur.
     const resultat = succes(analyserLecture({ ...lecture(), valeurEcartsCentimes: null }));
-    expect(resultat.recapitulatif).toMatchObject({ nbPages: 6, valeurEcartsCentimes: null });
+    expect(resultat.recapitulatif).toMatchObject({ nbPages: 12, valeurEcartsCentimes: null });
   });
 });
 
@@ -259,7 +274,7 @@ describe('polices et génération', () => {
       telecharger: telechargerDisque,
     });
     expect(liste.nomFichier).toBe('liste_de_comptage_CAMPING_CAR_DE_L_ODON.pdf');
-    expect(liste.nbPages).toBe(1);
+    expect(liste.nbPages).toBe(4);
     expect(new TextDecoder().decode(liste.octets.subarray(0, 5))).toBe('%PDF-');
   });
 });

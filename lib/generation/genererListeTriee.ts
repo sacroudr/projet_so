@@ -9,10 +9,10 @@ import { dessinerPageListe } from './dessinerPage';
 import {
   creerDocumentDbs,
   formaterDateGeneration,
-  paginer,
   type ListeComptage,
   type PolicesListe,
 } from './documentDbs';
+import { paginer, paginerParZone, type PageZone } from './pagination';
 import { FILTRES, JEU_TRI, PAGE, type JeuColonnes } from './gabarit';
 
 /** 1re ligne du bloc des filtres de la liste triée (D2-06). */
@@ -36,20 +36,38 @@ export interface ParametresListeDbs {
   jeu: JeuColonnes;
   /** Métadonnée Title. */
   titre: string;
+  /**
+   * true (défaut) : une zone par feuille, « Zone X » imprimé (décision du 03/12/2026).
+   * false : 40 lignes par page sans zone, comme une liste exportée par DBS (jeux d'essai).
+   */
+  parZone?: boolean;
 }
 
 /**
- * PDF au gabarit DBS d'une liste de comptage, 40 lignes par page (D2-02, D2-08) ; intitulé de
+ * PDF au gabarit DBS d'une liste de comptage, une zone par feuille et 40 lignes au plus par
+ * feuille (D2-02, D2-08, paginerParZone) ; intitulé de
  * la dernière colonne (PA / PMP) et rangée « Total valorisation » repris de l'en-tête lu.
  */
 export async function genererListeDbs(parametres: ParametresListeDbs): Promise<Uint8Array> {
-  const { entete, lignes, filtres, dateGeneration, polices, jeu, titre } = parametres;
+  const {
+    entete,
+    lignes,
+    filtres,
+    dateGeneration,
+    polices,
+    jeu,
+    titre,
+    parZone = true,
+  } = parametres;
   const { document, policesDessin } = await creerDocumentDbs(titre, dateGeneration, polices);
   const dateAffichee = formaterDateGeneration(dateGeneration);
   const total = entete.totalValorisation;
   // « Total valorisation » sous la dernière ligne ; page supplémentaire si la dernière est pleine.
-  const pages = paginer(lignes, { rangeeTotal: total !== null });
-  pages.forEach((lignesPage, index) => {
+  const options = { rangeeTotal: total !== null };
+  const pages: PageZone<LigneListe>[] = parZone
+    ? paginerParZone(lignes, options)
+    : paginer(lignes, options).map((lignesPage) => ({ zone: null, lignes: lignesPage }));
+  pages.forEach(({ zone, lignes: lignesPage }, index) => {
     const page = document.addPage([PAGE.largeur, PAGE.hauteur]);
     dessinerPageListe(
       page,
@@ -59,6 +77,7 @@ export async function genererListeDbs(parametres: ParametresListeDbs): Promise<U
         dateGeneration: dateAffichee,
         filtres,
         lignes: lignesPage,
+        zone,
         totalValorisation: index === pages.length - 1 ? total : null,
       },
       policesDessin,
@@ -107,6 +126,7 @@ export async function construireListeTriee(
     octets,
     nomFichier: nomFichierListeTriee(resultat.entete),
     nbArticles: lignes.length,
-    nbPages: paginer(lignes, { rangeeTotal: resultat.entete.totalValorisation !== null }).length,
+    nbPages: paginerParZone(lignes, { rangeeTotal: resultat.entete.totalValorisation !== null })
+      .length,
   };
 }
