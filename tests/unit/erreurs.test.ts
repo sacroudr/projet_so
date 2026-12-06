@@ -4,7 +4,14 @@ import { ErreurLecture } from '@/lib/erreurs';
 import { chargerPdf, TAILLE_MAX_OCTETS, verifierFichier } from '@/lib/extraction/chargerPdf';
 import { lireEcarts } from '@/lib/extraction/lireEcarts';
 import type { ChargeurPdfjs, ModulePdfjs } from '@/lib/extraction/pdfjs';
-import { OUTILS, ORDRE_OUTILS, intituleEtape, numeroEtape, outilsPour } from '@/lib/app/outils';
+import {
+  OUTILS,
+  ORDRE_OUTILS,
+  intituleEtape,
+  libelleBarre,
+  numeroEtape,
+  outilsPour,
+} from '@/lib/app/outils';
 import { MESSAGES, RENVOIS, type CodeMessage } from '@/lib/messages';
 import { chargerDonnees, chargerFixture } from './outils/fixtures';
 
@@ -182,7 +189,7 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
   });
 
   it('chaque renvoi cite le libellé exact de chaque onglet visé (et seulement ceux-là)', () => {
-    for (const document of ['etatEcarts', 'listeComptage'] as const) {
+    for (const document of ['etatEcarts', 'listeComptage', 'exportsStock'] as const) {
       const cibles = outilsPour(document);
       expect(cibles.length).toBeGreaterThan(0);
       for (const outil of ORDRE_OUTILS) {
@@ -195,6 +202,7 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
   it('un état d’écarts renvoie vers les onglets 1 et 3, une liste de comptage vers le 2', () => {
     expect(outilsPour('etatEcarts')).toEqual(['ecarts', 'ecartsN2']);
     expect(outilsPour('listeComptage')).toEqual(['triListe']);
+    expect(outilsPour('exportsStock')).toEqual(['controleStock']);
   });
 
   it('libellés des onglets', () => {
@@ -203,16 +211,31 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
     expect(OUTILS.triListe.href).toBe('/tri-liste');
     expect(OUTILS.ecartsN2.libelle).toBe('Liste des écarts N°2 → Liste de comptage N°3');
     expect(OUTILS.ecartsN2.href).toBe('/ecarts-n2');
-    expect(ORDRE_OUTILS).toEqual(['ecarts', 'triListe', 'ecartsN2']);
+    expect(OUTILS.controleStock.libelle).toBe('Contrôle du stock après inventaire');
+    expect(OUTILS.controleStock.href).toBe('/controle-stock');
+    expect(ORDRE_OUTILS).toEqual(['ecarts', 'triListe', 'ecartsN2', 'controleStock']);
   });
 
-  it('parcours en 3 étapes : numéro = position dans ORDRE_OUTILS, intitulé « Étape N »', () => {
-    expect(ORDRE_OUTILS.map(numeroEtape)).toEqual([1, 2, 3]);
-    expect(ORDRE_OUTILS.map(intituleEtape)).toEqual(['Étape 1', 'Étape 2', 'Étape 3']);
+  it('libellés courts de la barre (sous 1536 px) : extraits du titre complet (WCAG 2.5.3)', () => {
+    expect(ORDRE_OUTILS.map(libelleBarre)).toEqual([
+      'Écarts → Liste de comptage N°2',
+      'Trier la liste des pièces non comptées',
+      'Écarts N°2 → Liste de comptage N°3',
+      'Contrôle du stock',
+    ]);
+    for (const outil of ORDRE_OUTILS) {
+      expect(OUTILS[outil].libelle.toLowerCase()).toContain(libelleBarre(outil).toLowerCase());
+    }
+  });
+
+  it('parcours en 4 étapes : numéro = position dans ORDRE_OUTILS, intitulé « Étape N »', () => {
+    expect(ORDRE_OUTILS.map(numeroEtape)).toEqual([1, 2, 3, 4]);
+    expect(ORDRE_OUTILS.map(intituleEtape)).toEqual(['Étape 1', 'Étape 2', 'Étape 3', 'Étape 4']);
     expect(ORDRE_OUTILS.map((outil) => OUTILS[outil].rubrique)).toEqual([
       'Écarts d’inventaire',
       'Tri par casier',
       'Écarts N°2',
+      'Contrôle du stock',
     ]);
   });
 });

@@ -25,6 +25,55 @@ const TRACES = {
       <path d="M11.25 17h1.5" />
     </>
   ),
+  // Demande 4 : contrôle du stock (balance : stock initial + écarts = stock final).
+  controle: (
+    <>
+      <path d="M12 4v16" />
+      <path d="M8 20h8" />
+      <path d="M5 7h14" />
+      <path d="m5 7-2.5 6a2.5 2.5 0 0 0 5 0z" />
+      <path d="m19 7-2.5 6a2.5 2.5 0 0 0 5 0z" />
+    </>
+  ),
+  recherche: (
+    <>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="m20 20-4.2-4.2" />
+    </>
+  ),
+  fermer: (
+    <>
+      <path d="M6 6l12 12" />
+      <path d="M18 6 6 18" />
+    </>
+  ),
+  inverser: (
+    <>
+      <path d="M7 4v16" />
+      <path d="m3 8 4-4 4 4" />
+      <path d="M17 20V4" />
+      <path d="m21 16-4 4-4-4" />
+    </>
+  ),
+  tableur: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M4 9.5h16" />
+      <path d="M4 15h16" />
+      <path d="M10 9.5V20" />
+    </>
+  ),
+  chevron: <path d="m9 6 6 6-6 6" />,
+  equation: (
+    <>
+      <path d="M5 8h5" />
+      <path d="M7.5 5.5v5" />
+      <path d="M14 8h5" />
+      <path d="M5 16h5" />
+      <path d="M14 14.5h5" />
+      <path d="M14 17.5h5" />
+    </>
+  ),
   filtre: <path d="M4 5h16l-6.25 7.5V18l-3.5 1.75V12.5z" />,
   tri: (
     <>

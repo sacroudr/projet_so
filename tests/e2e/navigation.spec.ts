@@ -1,6 +1,6 @@
 /**
- * Demandes 2 et 3 — barre de navigation en parcours de 3 étapes (« stepper », présente sur
- * toutes les pages) : pastilles numérotées 1-2-3 et connecteurs, noms accessibles « Étape N :
+ * Demandes 2 à 4 — barre de navigation en parcours de 4 étapes (« stepper », présente sur
+ * toutes les pages) : pastilles numérotées 1-2-3-4 et connecteurs, noms accessibles « Étape N :
  * <libellé> », étape active (aria-current), navigation libre, clavier, titres propres à chaque
  * page, libellés jamais tronqués de 1024 px à 4K, aucun appel réseau.
  */
@@ -10,7 +10,15 @@ import { capturer, surveiller, type Surveillance } from './outils';
 const ECARTS = 'Liste des écarts → Liste de comptage N°2';
 const TRI = 'Trier la liste des pièces non comptées';
 const N3 = 'Liste des écarts N°2 → Liste de comptage N°3';
-const ONGLETS = [ECARTS, TRI, N3];
+const CONTROLE = 'Contrôle du stock après inventaire';
+const ONGLETS = [ECARTS, TRI, N3, CONTROLE];
+/** Libellés visibles sous 1536 px (extraits des titres complets) et à partir de 1536 px. */
+const VISIBLES_ETROIT = [
+  'Écarts → Liste de comptage N°2',
+  TRI,
+  'Écarts N°2 → Liste de comptage N°3',
+  'Contrôle du stock',
+];
 
 /** Nom accessible complet d'un lien d'étape : « Étape N : <libellé> ». */
 const nomEtape = (libelle: string) => `Étape ${ONGLETS.indexOf(libelle) + 1} : ${libelle}`;
@@ -39,26 +47,27 @@ test.describe('barre de navigation', () => {
     expect(surveillance.erreursConsole, 'erreurs console').toEqual([]);
   });
 
-  test('trois étapes numérotées dans l’ordre ; l’étape courante est mise en évidence ; navigation libre à la souris', async ({
+  test('quatre étapes numérotées dans l’ordre ; l’étape courante est mise en évidence ; navigation libre à la souris', async ({
     page,
   }) => {
     await page.goto('/');
-    // Liste ordonnée de 3 étapes ; noms accessibles « Étape N : <libellé> », dans l'ordre.
+    // Liste ordonnée de 4 étapes ; noms accessibles « Étape N : <libellé> », dans l'ordre.
     await expect(navigation(page).getByRole('list')).toHaveCount(1);
     // Les traits entre étapes sont des <li aria-hidden> : seules les étapes comptent.
-    expect(await navigation(page).locator('ol > li:not([aria-hidden])').count()).toBe(3);
+    expect(await navigation(page).locator('ol > li:not([aria-hidden])').count()).toBe(4);
     const liens = navigation(page).getByRole('link');
-    await expect(liens).toHaveCount(3);
+    await expect(liens).toHaveCount(4);
     for (const [i, onglet] of ONGLETS.entries()) {
       await expect(liens.nth(i)).toHaveAccessibleName(nomEtape(onglet));
     }
-    // Pastilles visibles 1, 2, 3 (décoratives : aria-hidden) et 2 connecteurs entre elles.
+    // Pastilles visibles 1 à 4 (décoratives : aria-hidden) et 3 connecteurs entre elles.
     await expect(navigation(page).locator('a > span[aria-hidden="true"]')).toHaveText([
       '1',
       '2',
       '3',
+      '4',
     ]);
-    await expect(navigation(page).locator('[data-connecteur-etapes]')).toHaveCount(2);
+    await expect(navigation(page).locator('[data-connecteur-etapes]')).toHaveCount(3);
     await verifierActif(page, ECARTS);
     await expect(page.getByText('Étape 1 · Écarts d’inventaire')).toBeVisible();
     // Étape active : pastille pleine --primary (#007979), chiffre blanc ; les autres non remplies.
@@ -66,7 +75,11 @@ test.describe('barre de navigation', () => {
       .locator('a > span[aria-hidden="true"]')
       .evaluateAll((pastilles) => pastilles.map((p) => getComputedStyle(p).backgroundColor));
     expect(fondPastilles[0]).toBe('rgb(0, 121, 121)');
-    expect(fondPastilles.slice(1)).toEqual(['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+    expect(fondPastilles.slice(1)).toEqual([
+      'rgba(0, 0, 0, 0)',
+      'rgba(0, 0, 0, 0)',
+      'rgba(0, 0, 0, 0)',
+    ]);
 
     // Navigation libre : l'étape 3 est accessible directement depuis l'étape 1.
     await lien(page, N3).click();
@@ -91,6 +104,13 @@ test.describe('barre de navigation', () => {
     await verifierActif(page, N3);
     await expect(page.getByText('Étape 3 · Écarts N°2')).toBeVisible();
 
+    await lien(page, CONTROLE).click();
+    await expect(page).toHaveURL(/\/controle-stock$/);
+    await expect(page.getByRole('heading', { level: 1, name: CONTROLE })).toBeVisible();
+    await expect(page).toHaveTitle(CONTROLE);
+    await verifierActif(page, CONTROLE);
+    await expect(page.getByText('Étape 4 · Contrôle du stock')).toBeVisible();
+
     await lien(page, ECARTS).click();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
@@ -103,7 +123,7 @@ test.describe('barre de navigation', () => {
     const LARGEURS = [1024, 1100, 1280, 1366, 1440, 1536, 1920, 2560, 3840] as const;
     for (const largeur of LARGEURS) {
       await page.setViewportSize({ width: largeur, height: 800 });
-      await page.goto('/ecarts-n2');
+      await page.goto('/controle-stock');
       const mesure = await page.evaluate(() => {
         const nav = document.querySelector('nav[aria-label="Étapes du parcours"]');
         const liens = [...(nav?.querySelectorAll('a') ?? [])];
@@ -146,6 +166,10 @@ test.describe('barre de navigation', () => {
         );
         const nom = document.querySelector('header, .sticky')?.querySelector('span.text-sm');
         return {
+          visibles: liens.map(
+            (a) => (a.querySelector('[data-libelle-etape]') as HTMLElement | null)?.innerText ?? '',
+          ),
+          taillePolice: getComputedStyle(liens[0] ?? document.body).fontSize,
           lignesParLien: liens.map(lignes),
           pastilles,
           connecteurs,
@@ -159,10 +183,17 @@ test.describe('barre de navigation', () => {
           largeurPage: document.documentElement.scrollWidth,
         };
       });
-      expect(mesure.lignesParLien, `${largeur} px`).toEqual([1, 1, 1]);
+      expect(mesure.lignesParLien, `${largeur} px`).toEqual([1, 1, 1, 1]);
+      // Titres complets à partir de 1536 px ; libellés courts en dessous ; jamais sous 12,5 px.
+      expect(mesure.visibles, `${largeur} px : libellés`).toEqual(
+        largeur >= 1536 ? ONGLETS : VISIBLES_ETROIT,
+      );
+      expect(parseFloat(mesure.taillePolice), `${largeur} px : taille`).toBeGreaterThanOrEqual(
+        12.5,
+      );
       expect(mesure.tronques, `${largeur} px`).toBe(0);
-      expect(mesure.pastilles, `${largeur} px : pastilles`).toEqual([true, true, true]);
-      expect(mesure.connecteurs, `${largeur} px : connecteurs`).toEqual([true, true]);
+      expect(mesure.pastilles, `${largeur} px : pastilles`).toEqual([true, true, true, true]);
+      expect(mesure.connecteurs, `${largeur} px : connecteurs`).toEqual([true, true, true]);
       // Hauteur fixe de la barre (--hauteur-navbar) : rangée logo 56 px + rangée des étapes 48 px + bordures.
       expect(Math.round(mesure.hauteurBarre), `${largeur} px : hauteur`).toBe(106);
       expect(mesure.chevauchements, `${largeur} px`).toBe(0);
@@ -177,7 +208,7 @@ test.describe('barre de navigation', () => {
     page,
   }) => {
     const deuxiemePersonne = /\p{L}{2,}ez\b|\b(?:vous|votre|vos)\b/iu;
-    for (const chemin of ['/', '/tri-liste', '/ecarts-n2']) {
+    for (const chemin of ['/', '/tri-liste', '/ecarts-n2', '/controle-stock']) {
       await page.goto(chemin);
       await expect(page.getByText(/^Glisser-déposer ici/)).toBeVisible();
       expect(await page.locator('body').innerText()).not.toMatch(deuxiemePersonne);
@@ -214,6 +245,8 @@ test.describe('barre de navigation', () => {
     await expect(lien(page, TRI)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(lien(page, N3)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(lien(page, CONTROLE)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
   });
@@ -258,6 +291,9 @@ test.describe('barre de navigation', () => {
     await expect(page).toHaveURL(/\/ecarts-n2$/);
     await verifierActif(page, N3);
     await expect(lien(page, N3)).toBeFocused();
+    // Le 4e onglet (contrôle du stock), puis le dépôt de la page.
+    await page.keyboard.press('Tab');
+    await expect(lien(page, CONTROLE)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
     await expect(

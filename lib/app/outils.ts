@@ -5,7 +5,7 @@ import type { DocumentDbs, Outil } from '../messages';
  * Icônes disponibles pour un outil (tracés SVG dans components/Icone.tsx). Le type est déclaré
  * ici, côté données, pour que la liste des outils reste indépendante de React.
  */
-export type NomIconeOutil = 'ecarts' | 'tri' | 'ecartsN2';
+export type NomIconeOutil = 'ecarts' | 'tri' | 'ecartsN2' | 'controle';
 
 /**
  * Un outil du site = une étape du parcours d'inventaire : un onglet numéroté de la barre de
@@ -17,6 +17,12 @@ export interface DescriptionOutil {
   href: string;
   /** Libellé de l'onglet (et titre des renvois « Aller à « … » »). */
   libelle: string;
+  /**
+   * Libellé court affiché dans la barre sous 1536 px de large, où les 4 titres complets ne
+   * tiennent pas sur une ligne (design-system.md §6). Toujours un extrait du libellé complet
+   * (le nom accessible « Étape N : <libellé> » contient ainsi le texte visible, WCAG 2.5.3).
+   */
+  libelleCourt?: string;
   /** Icône de l'onglet et de la pastille d'en-tête de page. */
   icone: NomIconeOutil;
   /** Rubrique courte de la pastille d'en-tête de page (« Étape 1 · Écarts d’inventaire »). */
@@ -31,6 +37,7 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   ecarts: {
     href: '/',
     libelle: 'Liste des écarts → Liste de comptage N°2',
+    libelleCourt: 'Écarts → Liste de comptage N°2',
     icone: 'ecarts',
     rubrique: 'Écarts d’inventaire',
     description: 'Préparer la liste des articles à recompter depuis un état des écarts.',
@@ -48,10 +55,21 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   ecartsN2: {
     href: '/ecarts-n2',
     libelle: 'Liste des écarts N°2 → Liste de comptage N°3',
+    libelleCourt: 'Écarts N°2 → Liste de comptage N°3',
     icone: 'ecartsN2',
     rubrique: 'Écarts N°2',
     description: `Préparer la liste de comptage N°3 depuis l’état des écarts du 2ᵉ comptage (${RAPPEL_CONDITIONS_N3}).`,
     entree: 'etatEcarts',
+  },
+  controleStock: {
+    href: '/controle-stock',
+    libelle: 'Contrôle du stock après inventaire',
+    libelleCourt: 'Contrôle du stock',
+    icone: 'controle',
+    rubrique: 'Contrôle du stock',
+    description:
+      'Vérifier que stock initial + écarts d’inventaire = stock final, en quantité et en valeur PMP, et expliquer chaque anomalie.',
+    entree: 'exportsStock',
   },
 };
 
@@ -59,11 +77,16 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
  * Ordre du parcours : la position dans cette liste EST le numéro d'étape (1, 2, 3…), affiché
  * dans la navbar et la pastille d'en-tête. Source unique : aucun numéro n'est écrit en dur.
  */
-export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe', 'ecartsN2'];
+export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe', 'ecartsN2', 'controleStock'];
 
 /** Numéro d'étape (à partir de 1) d'un outil dans le parcours. */
 export function numeroEtape(outil: Outil): number {
   return ORDRE_OUTILS.indexOf(outil) + 1;
+}
+
+/** Libellé visible dans la barre sous 1536 px : le libellé court s'il existe, sinon le complet. */
+export function libelleBarre(outil: Outil): string {
+  return OUTILS[outil].libelleCourt ?? OUTILS[outil].libelle;
 }
 
 /** Intitulé d'une étape (« Étape 2 »), commun à la navbar et à l'en-tête de page. */

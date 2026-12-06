@@ -20,12 +20,21 @@ const HAUTEUR_LOGO = 40;
 
 /**
  * Libellé d'une étape, toujours sur une seule ligne (demande de la cliente du 30/11/2026) :
- * le parcours a sa propre rangée, sur toute la largeur du conteneur, sous le logo.
+ * le parcours a sa propre rangée, sur toute la largeur du conteneur, sous le logo. Avec 4 étapes,
+ * les titres complets ne tiennent sur une ligne qu'à partir de 1536 px : en dessous, le libellé
+ * court (extrait du titre complet) est affiché ; le nom accessible reste le titre complet.
  */
-function LibelleOnglet({ libelle }: { libelle: string }) {
+function LibelleOnglet({ libelle, libelleCourt }: { libelle: string; libelleCourt?: string }) {
   return (
     <span data-libelle-etape="" className="whitespace-nowrap">
-      {libelle}
+      {libelleCourt === undefined ? (
+        libelle
+      ) : (
+        <>
+          <span className="min-[1536px]:hidden">{libelleCourt}</span>
+          <span className="hidden min-[1536px]:inline">{libelle}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -58,7 +67,7 @@ function ConnecteurEtapes() {
     <span
       aria-hidden="true"
       data-connecteur-etapes=""
-      className="mx-1.5 h-px w-full rounded-full bg-fg-subtle/35 min-[1280px]:mx-2"
+      className="mx-1 h-px w-full rounded-full bg-fg-subtle/35 min-[1104px]:mx-1.5 min-[1280px]:mx-2"
     />
   );
 }
@@ -110,7 +119,7 @@ export function Navbar() {
               librement accessible (simple navigation, pas un assistant bloquant). */}
           <ol className="flex h-full items-center">
             {ORDRE_OUTILS.map((outil, index) => {
-              const { href, libelle, description } = OUTILS[outil];
+              const { href, libelle, libelleCourt, description } = OUTILS[outil];
               const actif = chemin === href;
               return (
                 <Fragment key={outil}>
@@ -125,9 +134,15 @@ export function Navbar() {
                     <Link
                       href={href}
                       title={description}
+                      // Nom accessible : « Étape N : <titre complet> », quel que soit le libellé
+                      // visible (le chiffre de la pastille est décoratif).
+                      aria-label={`${intituleEtape(outil)} : ${libelle}`}
                       aria-current={actif ? 'page' : undefined}
                       className={[
-                        'group relative inline-flex shrink-0 items-center gap-1.5 rounded-champ py-1.5 pr-2 pl-1 text-[13px] min-[1280px]:gap-2 min-[1280px]:pr-2.5 min-[1280px]:pl-1.5 leading-tight font-medium whitespace-nowrap transition-colors duration-200 ease-premium min-[1280px]:text-sm',
+                        // Taille du texte par largeur (4 titres sur une ligne, design-system §6) :
+                        // 12,5 px < 1104 px · 13 px < 1280 px · 14 px < 1536 px (libellés courts) ;
+                        // 13 px < 2560 px · 14 px au-delà (titres complets).
+                        'group relative inline-flex shrink-0 items-center gap-1.5 rounded-champ py-1.5 pr-2 pl-1 text-[12.5px] leading-tight font-medium whitespace-nowrap transition-colors duration-200 ease-premium min-[1104px]:text-[13px] min-[1280px]:gap-2 min-[1280px]:pr-2.5 min-[1280px]:pl-1.5 min-[1280px]:text-sm min-[1536px]:text-[13px] min-[2560px]:text-sm',
                         // Soulignement de l'étape active, posé sur la bordure basse de la barre.
                         "after:absolute after:inset-x-1.5 after:-bottom-[9px] after:h-0.5 after:rounded-full after:content-['']",
                         actif
@@ -136,9 +151,7 @@ export function Navbar() {
                       ].join(' ')}
                     >
                       <PastilleEtape numero={numeroEtape(outil)} actif={actif} />
-                      {/* Nom accessible : « Étape N : <libellé> » (le chiffre de la pastille est décoratif). */}
-                      <span className="sr-only">{intituleEtape(outil)} : </span>
-                      <LibelleOnglet libelle={libelle} />
+                      <LibelleOnglet libelle={libelle} libelleCourt={libelleCourt} />
                     </Link>
                   </li>
                 </Fragment>

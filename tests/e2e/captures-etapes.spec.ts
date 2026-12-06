@@ -1,5 +1,5 @@
 /**
- * Captures de relecture du parcours en 3 étapes (navbar « stepper », design-system.md §6) aux
+ * Captures de relecture du parcours en 4 étapes (navbar « stepper », design-system.md §6) aux
  * deux tailles d'écran de référence, 1280 × 800 et 1920 × 1080, dans
  * ../sorties/apercus/etapes/ : la barre seule (`navbar-etape<N>-<largeur>.png`) et l'accueil de
  * chaque étape (`accueil-etape<N>-<largeur>.png`). Chaque écran est vérifié : aucun débordement
@@ -16,7 +16,7 @@ const TAILLES = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
 ] as const;
-const ETAPES = ['/', '/tri-liste', '/ecarts-n2'] as const;
+const ETAPES = ['/', '/tri-liste', '/ecarts-n2', '/controle-stock'] as const;
 
 test.describe('captures du parcours en étapes', () => {
   let surveillance: Surveillance;

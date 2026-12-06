@@ -87,3 +87,20 @@ export function titreListeN3(entete: Pick<EnTeteInventaire, 'piedGauche'>): stri
 export function nomFichierListeN3(entete: Pick<EnTeteInventaire, 'piedGauche'>): string {
   return `${titreListeN3(entete)}${EXTENSION_PDF}`;
 }
+
+/** Contrôle du stock après inventaire (demande 4, §6). */
+const PREFIXE_FICHIER_CONTROLE_STOCK = 'controle_stock';
+const EXTENSION_XLSX = '.xlsx';
+const MOTIF_DATE_FR = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+
+/**
+ * Nom du classeur du contrôle du stock : `controle_stock_<SITE>_<AAAA-MM-JJ>.xlsx`, la date étant
+ * celle de « EDITION DU STOCK au jj/mm/aaaa ». Site vide → `controle_stock_<AAAA-MM-JJ>.xlsx` ;
+ * date illisible → sans date.
+ */
+export function nomFichierControleStock(piedGauche: string, dateStock: string): string {
+  const site = versSegmentFichier(extraireSite(piedGauche));
+  const m = MOTIF_DATE_FR.exec(dateStock.trim());
+  const date = m === null ? '' : `${m[3]}-${m[2]}-${m[1]}`;
+  return `${[PREFIXE_FICHIER_CONTROLE_STOCK, site, date].filter((p) => p !== '').join('_')}${EXTENSION_XLSX}`;
+}

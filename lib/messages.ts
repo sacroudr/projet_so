@@ -34,18 +34,35 @@ export const MESSAGES = {
     "Le PDF est trop complexe pour être lu : ce n'est pas une « Liste de comptage » exportée de Dealer Business.",
   // Demande 3 : écarts du 2e comptage → liste de comptage N°3 (D3-11)
   aucunArticleRetenuN3: 'Aucun article ne respecte les conditions : rien à recompter.',
+  // Demande 4 : contrôle du stock après inventaire (exports Excel .xlsx de DBS)
+  xlsxPasUnClasseur: 'Le fichier doit être un classeur Excel (.xlsx) exporté de Dealer Business.',
+  xlsxAncienFormat:
+    'Ce classeur est au format Excel 97-2003 (.xls) ou protégé par mot de passe : l’enregistrer au format .xlsx, sans mot de passe, puis le déposer à nouveau.',
+  xlsxPdf:
+    'Ce fichier est un PDF : cette étape attend les exports Excel (.xlsx) du stock et des écarts d’inventaire.',
+  xlsxTropVolumineux: 'Le fichier dépasse la taille maximale de 20 Mo.',
+  xlsxTropDeLignes:
+    'Le classeur compte plus de 200 000 lignes : ce n’est pas un export Dealer Business exploitable.',
+  xlsxCorrompu: 'Le classeur Excel est vide ou corrompu.',
+  exportNonReconnu:
+    'Ce classeur n’est ni un « Stock » (EDITION DU STOCK valorisé par le PMP ou le Prix d’Achat), ni une liste « Ecarts d’inventaire » exportés de Dealer Business.',
+  exportIllisible:
+    'Certaines lignes du classeur n’ont pas pu être lues : le contrôle n’est pas possible avec ce fichier.',
+  exportSansArticle: 'Le classeur ne contient aucun article.',
+  exportTotauxIncoherents:
+    'Les lignes « Totaux » du classeur ne correspondent pas aux articles lus : vérifier l’export.',
 } as const;
 
 export type CodeMessage = keyof typeof MESSAGES;
 
 /** Outils (onglets) du site (voir lib/app/outils.ts). */
-export type Outil = 'ecarts' | 'triListe' | 'ecartsN2';
+export type Outil = 'ecarts' | 'triListe' | 'ecartsN2' | 'controleStock';
 
 /**
  * Nature d'un document DBS déposé sur un onglet qui ne le traite pas : l'erreur porte cette
  * nature, et l'écran renvoie vers TOUS les onglets dont c'est l'entrée (D2-10, demande 3).
  */
-export type DocumentDbs = 'etatEcarts' | 'listeComptage';
+export type DocumentDbs = 'etatEcarts' | 'listeComptage' | 'exportsStock';
 
 /**
  * Phrase ajoutée sous le message quand le fichier déposé relève d'un autre onglet (un état
@@ -57,4 +74,6 @@ export const RENVOIS: Readonly<Record<DocumentDbs, string>> = {
     'C’est un état « Ecarts d’inventaire » : pour préparer la liste des articles à recompter, utiliser l’onglet « Liste des écarts → Liste de comptage N°2 » ou, après un 2ᵉ comptage, l’onglet « Liste des écarts N°2 → Liste de comptage N°3 ».',
   listeComptage:
     'C’est une « Liste de comptage » : pour la trier par casier, utiliser l’onglet « Trier la liste des pièces non comptées ».',
+  exportsStock:
+    'Ce sont des exports Excel du stock : pour contrôler le stock après inventaire, utiliser l’onglet « Contrôle du stock après inventaire ».',
 };

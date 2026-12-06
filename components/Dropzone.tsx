@@ -11,7 +11,17 @@ export interface DropzoneProps {
   /** Nom accessible du champ fichier, ex. « Fichier PDF « Ecarts d’inventaire » ». */
   libelleFichier: string;
   desactive?: boolean;
+  /** Types acceptés par le sélecteur de fichiers ; PDF par défaut (étapes 1 à 3). */
+  accept?: string;
+  /** Plusieurs fichiers à la fois (étape 4) ; un seul par défaut. */
+  multiple?: boolean;
+  /** Consigne sous l'invite ; par défaut celle des étapes PDF. */
+  consigne?: string;
+  /** Libellé du bouton ; « Choisir un fichier » par défaut. */
+  libelleBouton?: string;
 }
+
+const CONSIGNE_PDF = 'Un seul fichier PDF exporté de Dealer Business, 10 Mo maximum.';
 
 /** Le glisser-déposer transporte-t-il des fichiers (et non du texte ou un lien) ? */
 function contientFichiers(evenement: DragEvent | globalThis.DragEvent): boolean {
@@ -24,7 +34,16 @@ function contientFichiers(evenement: DragEvent | globalThis.DragEvent): boolean 
  * La ref transmise pointe vers ce bouton (retour du focus après « Traiter un autre fichier »).
  */
 export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dropzone(
-  { onFichiers, invite, libelleFichier, desactive = false },
+  {
+    onFichiers,
+    invite,
+    libelleFichier,
+    desactive = false,
+    accept = 'application/pdf',
+    multiple = false,
+    consigne = CONSIGNE_PDF,
+    libelleBouton = 'Choisir un fichier',
+  },
   refBouton,
 ) {
   const refInput = useRef<HTMLInputElement>(null);
@@ -102,11 +121,9 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
       </span>
       <div className="pointer-events-none flex flex-col gap-2">
         <p className="text-lg font-semibold text-fg">
-          {survol ? 'Relâcher pour déposer le fichier' : invite}
+          {survol ? `Relâcher pour déposer ${multiple ? 'les fichiers' : 'le fichier'}` : invite}
         </p>
-        <p className="text-sm text-fg-muted">
-          Un seul fichier PDF exporté de Dealer Business, 10 Mo maximum.
-        </p>
+        <p className="text-sm text-fg-muted">{consigne}</p>
       </div>
       <div className="pointer-events-none flex items-center gap-3 text-xs font-medium tracking-[0.08em] text-fg-subtle uppercase">
         <span className="h-px w-12 bg-border-strong" aria-hidden="true" />
@@ -121,12 +138,13 @@ export const Dropzone = forwardRef<HTMLButtonElement, DropzoneProps>(function Dr
         className="bouton bouton-principal px-6"
       >
         <Icone nom="fichier" className="h-[18px] w-[18px]" />
-        Choisir un fichier
+        {libelleBouton}
       </button>
       <input
         ref={refInput}
         type="file"
-        accept="application/pdf"
+        accept={accept}
+        multiple={multiple}
         aria-label={libelleFichier}
         tabIndex={-1}
         className="sr-only"

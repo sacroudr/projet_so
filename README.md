@@ -1,6 +1,6 @@
 # Liste de comptage
 
-> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2), ou prépare la liste de comptage N°3 à partir de l'état des écarts du 2ᵉ comptage, limitée aux gros écarts (page `/ecarts-n2`, demande 3).
+> Génère une « LISTE DE COMPTAGE » au gabarit Dealer Business (DBS) à partir d'un état « Ecarts d'inventaire » exporté de DBS (page `/`), trie par casier une « Liste de comptage » DBS, sans la colonne « Qté théo. » (page `/tri-liste`, demande 2), prépare la liste de comptage N°3 à partir de l'état des écarts du 2ᵉ comptage, limitée aux gros écarts (page `/ecarts-n2`, demande 3), ou contrôle le stock après inventaire à partir des exports Excel DBS (page `/controle-stock`, demande 4).
 
 ## Overview
 
@@ -8,8 +8,8 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 
 - **Traitement 100 % navigateur** : le PDF est lu et la liste générée dans le navigateur de l'utilisateur. Il n'existe **aucune route API** qui reçoive le fichier.
 - **Public** : auditeurs d'inventaire, sur ordinateur uniquement.
-- **Trois outils**, reliés par une barre de navigation : « Liste des écarts → Liste de comptage N°2 » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≥ 5 ou |Mont. Ecart| ≥ 100 € (150 € jusqu'au 03/12/2026), seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
-- **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2), `../docs/demande3-requirements.md` (demande 3) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
+- **Quatre étapes**, reliées par une barre de navigation : « Contrôle du stock après inventaire » (`/controle-stock`, demande 4 : stock initial + écarts = stock final, en quantité et en valeur PMP, anomalies classées A à F, classeur Excel `controle_stock_<SITE>_<AAAA-MM-JJ>.xlsx` ; exports .xlsx lus par fflate + lecteur XML maison, voir `../docs/architecture.md` §14) et « Liste des écarts → Liste de comptage N°2 » (`/`), « Trier la liste des pièces non comptées » (`/tri-liste`) et « Liste des écarts N°2 → Liste de comptage N°3 » (`/ecarts-n2` : articles dont |Ecart| ≥ 5 ou |Mont. Ecart| ≥ 100 € (150 € jusqu'au 03/12/2026), seuils dans `lib/domain/filtreN3.ts`). Les textes de l'interface sont rédigés à l'infinitif (« Glisser-déposer ici… »), sans « vous ».
+- **Périmètre fonctionnel** : `../docs/requirements.md` (demande 1), `../docs/demande2-requirements.md` (demande 2), `../docs/demande3-requirements.md` (demande 3), `../docs/demande4-requirements.md` (demande 4) · **Choix techniques** : `../docs/architecture.md` · **Guide utilisateur** : `../docs/guide-utilisateur.md` (PDF imprimable : `../docs/guide-utilisateur.pdf`).
 
 ## Tech Stack
 
@@ -19,6 +19,7 @@ L'application lit le PDF « Ecarts d'inventaire », contrôle sa cohérence, tri
 | Style | Tailwind CSS 4, design system sombre Gueudet (`../docs/design-system.md`), police Inter auto-hébergée (`next/font`) |
 | Lecture PDF | pdf.js (`pdfjs-dist`), chargé côté client, worker servi par le site |
 | Génération PDF | pdf-lib 1.17 + `@pdf-lib/fontkit` (police Arimo, incluse dans `public/fonts/`) |
+| Excel (demande 4) | fflate 0.8.3 (zip) + lecture/écriture XML maison, sans bibliothèque tableur |
 | Tests | Vitest (unitaires et fichiers d'or), Playwright (bout en bout) |
 | Qualité | ESLint (config Next.js), Prettier |
 | Hébergement | Vercel |
@@ -85,6 +86,7 @@ Les messages affichés à l'utilisateur sont centralisés dans `lib/messages.ts`
 | `npx tsx scripts/generer-exemples-tri.ts` | demande 2 : fabrique les listes mélangées à partir de `modele.pdf` (fixtures `tests/fixtures/liste_melangee*.pdf`) et les listes triées dans `../sorties/demande2/` (date fixe 28/11/2026 14:30) |
 | `npx tsx scripts/generer-exemples-n3.ts` | demande 3 : listes N°3 des exemples dans `../sorties/demande3/` (`liste_de_comptage_N3_<SITE>.pdf`, date fixe 30/11/2026 14:30) et aperçus PNG page 1 / dernière page dans `../sorties/demande3/apercus/` |
 | `npx tsx scripts/generer-attendus-n3.ts` | demande 3 : régénère le fichier d'or `tests/attendus/n3.json` (à revérifier contre `demande3-requirements.md` §3) |
+| `npx tsx scripts/generer-exemple-controle-stock.ts` | demande 4 : classeur `controle_stock_CAEN_VERSON_2026-09-14.xlsx` des exports réels (`tests/fixtures/stock/`) dans `../sorties/demande4/` (date fixe 06/12/2026 14:30) |
 | `npx tsx scripts/rendre-apercus.ts` | rend des pages PDF en PNG : `<dossier> <pdf>:<page\|last>[:nom] …` |
 
 ## Structure
