@@ -465,8 +465,8 @@ describe('dépôt : reconnaissance, affectation aux emplacements, cohérence', (
 
   it('un par un : un stock seul est placé d’après l’heure de l’inventaire', () => {
     let depot = ajouterFichiers(DEPOT_VIDE, [f(FICHIERS.finalPmp)]).depot;
-    // Sans liste d'écarts : provisoirement en stock initial.
-    expect(noms(depot).initialPmp).toBe('stock_final_pmp.xlsx');
+    // Sans liste d'écarts : reconnu final par son nom (« final »).
+    expect(noms(depot)).toMatchObject({ initialPmp: null, finalPmp: 'stock_final_pmp.xlsx' });
     depot = ajouterFichiers(depot, [f(FICHIERS.ecarts)]).depot;
     // Édité après l'inventaire du 14/09 à 07:51 → stock final.
     expect(noms(depot)).toMatchObject({ initialPmp: null, finalPmp: 'stock_final_pmp.xlsx' });
@@ -477,6 +477,43 @@ describe('dépôt : reconnaissance, affectation aux emplacements, cohérence', (
       finalPmp: 'stock_final_pmp.xlsx',
     });
     expect(estPret(affecter(depot).emplacements, [])).toBe(true);
+  });
+
+  const renomme = (nom: string, nouveau: string): FichierReconnu => ({ ...f(nom), nom: nouveau });
+
+  it('un stock seul sans liste d’écarts : nom du fichier, sinon jour d’édition', () => {
+    const place = (fichier: FichierReconnu) => noms(ajouterFichiers(DEPOT_VIDE, [fichier]).depot);
+    // Noms réels des exports de Sonia.
+    expect(
+      place(renomme(FICHIERS.finalPmp, 'DBS_STOCK final PMP APRES INVENTAIRE.xlsx')),
+    ).toMatchObject({ initialPmp: null, finalPmp: 'DBS_STOCK final PMP APRES INVENTAIRE.xlsx' });
+    expect(
+      place(renomme(FICHIERS.initialPmp, 'DBS_STOCK initial PMP AVANT INVENTAIRE.xlsx')),
+    ).toMatchObject({ initialPmp: 'DBS_STOCK initial PMP AVANT INVENTAIRE.xlsx', finalPmp: null });
+    expect(place(renomme(FICHIERS.finalPa, 'Stock après inventaire.xlsx'))).toMatchObject({
+      finalPa: 'Stock après inventaire.xlsx',
+    });
+    // Nom neutre : édité le 15/09 pour un stock au 14/09 → final ; édité le 14/09 → initial.
+    expect(place(renomme(FICHIERS.finalPmp, 'export.xlsx'))).toMatchObject({
+      finalPmp: 'export.xlsx',
+    });
+    expect(place(renomme(FICHIERS.initialPmp, 'export.xlsx'))).toMatchObject({
+      initialPmp: 'export.xlsx',
+    });
+  });
+
+  it('une inversion manuelle ne se reporte pas sur le stock déposé ensuite', () => {
+    const final = renomme(FICHIERS.finalPmp, 'export1.xlsx');
+    const initial = renomme(FICHIERS.initialPmp, 'export2.xlsx');
+    let depot = ajouterFichiers(DEPOT_VIDE, [final]).depot;
+    depot = inverser(depot, 'PMP');
+    expect(noms(depot)).toMatchObject({ initialPmp: 'export1.xlsx', finalPmp: null });
+    depot = ajouterFichiers(depot, [initial]).depot;
+    expect(noms(depot)).toMatchObject({ initialPmp: 'export2.xlsx', finalPmp: 'export1.xlsx' });
+    depot = inverser(depot, 'PMP');
+    depot = retirerFichier(depot, initial.id);
+    expect(depot.inversions.PMP).toBe(false);
+    expect(noms(depot)).toMatchObject({ initialPmp: null, finalPmp: 'export1.xlsx' });
   });
 
   it('inverser initial et final, puis retirer un fichier', () => {

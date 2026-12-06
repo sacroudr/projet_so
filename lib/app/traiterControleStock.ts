@@ -113,6 +113,7 @@ export function ajouterFichiers(
   nouveaux: readonly FichierReconnu[],
 ): { depot: DepotStock; refus: FichierRefuse[] } {
   const fichiers = [...depot.fichiers];
+  const inversions: Record<Valorisation, boolean> = { ...depot.inversions };
   const refus: FichierRefuse[] = [];
   for (const fichier of nouveaux) {
     const lu = fichier.export;
@@ -146,12 +147,22 @@ export function ajouterFichiers(
       }
     }
     fichiers.push(fichier);
+    if (lu.nature === 'stock') inversions[lu.valorisation] = false;
   }
-  return { depot: { ...depot, fichiers }, refus };
+  return { depot: { fichiers, inversions }, refus };
 }
 
+/**
+ * Retire un fichier. Ajouter ou retirer un stock annule l'inversion manuelle de sa valorisation :
+ * le nouvel ensemble est réaffecté d'après les dates.
+ */
 export function retirerFichier(depot: DepotStock, id: string): DepotStock {
-  return { ...depot, fichiers: depot.fichiers.filter((f) => f.id !== id) };
+  const retire = depot.fichiers.find((f) => f.id === id);
+  const inversions = { ...depot.inversions };
+  if (retire !== undefined && retire.export.nature === 'stock') {
+    inversions[retire.export.valorisation] = false;
+  }
+  return { fichiers: depot.fichiers.filter((f) => f.id !== id), inversions };
 }
 
 export function inverser(depot: DepotStock, valorisation: Valorisation): DepotStock {
@@ -173,8 +184,41 @@ export interface Affectation {
  * Initial ou final pour une valorisation. Deux stocks : le plus ancien (« Le jj/mm/aaaa à
  * hh:mm ») est l'initial. Un seul : comparé à l'inventaire (« Inventaire du … à … » des écarts) —
  * édité avant ou à l'heure de l'inventaire = initial, après = final ; sans liste d'écarts,
- * comparé au stock final de l'autre valorisation, sinon initial. L'utilisateur peut inverser.
+ * comparé au stock final de l'autre valorisation, sinon nom du fichier puis jour d'édition
+ * (`estStockFinalSeul`). L'utilisateur peut inverser.
  */
+/** Nom de fichier : « final » / « après » → final, « initial » / « avant » → initial. */
+function indiceNom(nom: string): 'initial' | 'final' | null {
+  const mots = nom
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/);
+  const final = mots.some((m) => m === 'final' || m === 'apres');
+  const initial = mots.some((m) => m === 'initial' || m === 'avant');
+  if (final === initial) return null;
+  return final ? 'final' : 'initial';
+}
+
+/** « jj/mm/aaaa » → aaaammjj (comparable à la partie date de `editeLe.tri`). */
+function jourTri(date: string): number | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(date);
+  return m === null ? null : Number(`${m[3]}${m[2]}${m[1]}`);
+}
+
+/**
+ * Un stock déposé seul est-il le stock final ? Avec la liste d'écarts : édité après l'heure de
+ * l'inventaire. Sans elle : le nom du fichier (« final », « après » / « initial », « avant »),
+ * sinon édité un jour postérieur à la date du stock (« EDITION DU STOCK au »).
+ */
+function estStockFinalSeul(stock: FichierStock, reference: number | null): boolean {
+  if (reference !== null) return stock.export.editeLe.tri > reference;
+  const indice = indiceNom(stock.nom);
+  if (indice !== null) return indice === 'final';
+  const jour = jourTri(stock.export.dateStock);
+  return jour !== null && Math.floor(stock.export.editeLe.tri / 10000) > jour;
+}
+
 function affecterValorisation(
   stocks: readonly FichierStock[],
   inverse: boolean,
@@ -188,7 +232,7 @@ function affecterValorisation(
     initial = premier;
     final = second;
   } else if (premier !== undefined) {
-    if (reference !== null && premier.export.editeLe.tri > reference) final = premier;
+    if (estStockFinalSeul(premier, reference)) final = premier;
     else initial = premier;
   }
   return inverse ? { initial: final, final: initial } : { initial, final };
