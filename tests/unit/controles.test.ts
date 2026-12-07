@@ -85,7 +85,6 @@ describe('controler', () => {
 
   it.each([
     ['référence absente', { reference: '' }],
-    ['fournisseur absent', { fournisseur: '  ' }],
     ['date absente ou invalide', { date: '' }],
     ['date absente ou invalide', { date: '14/09/26' }],
     ['Ecart ≠ Qté compt − Qté théo.', { ecartCentiemes: -200 }],
@@ -96,6 +95,10 @@ describe('controler', () => {
     expect(anomalies).toHaveLength(1);
     expect(anomalies[0]).toMatchObject({ bloquante: true, page: 1 });
     expect(anomalies[0]?.raison).toContain(raison);
+  });
+
+  it('accepte un fournisseur vide (articles sans fournisseur dans DBS)', () => {
+    expect(controler(resultat([ligne({ fournisseur: '' })]))).toEqual([]);
   });
 
   it('accepte la date seule (définitive) et date + heure (partielle)', () => {

@@ -37,7 +37,7 @@ export function sommeMontants(lignes: readonly LigneEcart[]): number {
 function controlerLigne(ligne: LigneEcart): Anomalie | null {
   const raisons: string[] = [];
   if (ligne.reference.trim() === '') raisons.push('référence absente');
-  if (ligne.fournisseur.trim() === '') raisons.push('fournisseur absent');
+  // Fournisseur vide accepté : DBS exporte des articles sans fournisseur (Sonia, 07/12/2026).
   if (!MOTIF_DATE_LIGNE.test(ligne.date)) raisons.push('date absente ou invalide');
   if (ligne.ecartCentiemes !== ligne.qteComptCentiemes - ligne.qteTheoCentiemes) {
     raisons.push('Ecart ≠ Qté compt − Qté théo.');
