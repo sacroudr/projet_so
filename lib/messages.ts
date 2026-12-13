@@ -45,7 +45,7 @@ export const MESSAGES = {
     'Le classeur compte plus de 200 000 lignes : ce n’est pas un export Dealer Business exploitable.',
   xlsxCorrompu: 'Le classeur Excel est vide ou corrompu.',
   exportNonReconnu:
-    'Ce classeur n’est ni un « Stock » (EDITION DU STOCK valorisé par le PMP ou le Prix d’Achat), ni une liste « Ecarts d’inventaire » exportés de Dealer Business.',
+    'Ce classeur n’est ni un « Stock » (EDITION DU STOCK valorisé par le PMP ou le Prix d’Achat), ni un « Stock négatif » (EDITION DU STOCK NEGATIF), ni une liste « Ecarts d’inventaire » exportés de Dealer Business.',
   exportIllisible:
     'Certaines lignes du classeur n’ont pas pu être lues : le contrôle n’est pas possible avec ce fichier.',
   exportSansArticle: 'Le classeur ne contient aucun article.',

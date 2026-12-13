@@ -8,6 +8,7 @@ import {
   type ExportDbs,
   type ExportEcarts,
   type ExportStock,
+  type ExportStockNegatif,
   type Horodatage,
   type Valorisation,
 } from '../domain/stock';
@@ -17,6 +18,7 @@ import type { Cellule, FeuilleXlsx, LigneXlsx } from './xlsx';
  * Reconnaissance et lecture des exports Excel DBS de la demande 4 (demande4-requirements §2) :
  *  - « Stock » : « EDITION DU STOCK au jj/mm/aaaa », « DETAIL valorisé par le PMP | le Prix
  *    d'Achat », articles groupés par « Constructeur : X », chaque groupe clos par « Totaux » ;
+ *  - « Stock négatif » : « EDITION DU STOCK NEGATIF au jj/mm/aaaa », « Valorisé par le PMP » ;
  *  - « Ecarts d'inventaire » : mêmes colonnes que l'état PDF de l'étape 1, ligne finale
  *    « Valeur des écarts ».
  * Le fichier est reconnu par son CONTENU (jamais par son nom). Colonnes repérées par leurs
@@ -27,6 +29,9 @@ import type { Cellule, FeuilleXlsx, LigneXlsx } from './xlsx';
 const LIGNES_ENTETE_MAX = 30;
 const MOTIF_EDITION_STOCK = /^EDITION DU STOCK au (\d{2}\/\d{2}\/\d{4})$/i;
 const MOTIF_VALORISATION = /^DETAIL valoris[ée] par le (PMP|Prix d.Achat)/i;
+const MOTIF_EDITION_NEGATIF = /^EDITION DU STOCK NEGATIF au (\d{2}\/\d{2}\/\d{4})$/i;
+const MOTIF_VALORISATION_NEGATIF = /^Valoris[ée] par le (PMP|Prix d.Achat)/i;
+const LIBELLE_RECAPITULATIF = /^R[ée]capitulatif\s*:?$/i;
 const MOTIF_LE = /^Le (\d{2})\/(\d{2})\/(\d{4}) à (\d{2}):(\d{2})$/;
 const MOTIF_INVENTAIRE_DU = /^Inventaire du (\d{2})\/(\d{2})\/(\d{4}) à (\d{2}):(\d{2})$/i;
 const MOTIF_EDITE_LE = /^Edit[ée] le (\d{2})\/(\d{2})\/(\d{4}) à (\d{2}):(\d{2})$/i;
@@ -155,6 +160,13 @@ const INTITULES_STOCK = {
   reference: 'reference',
   designation: 'designation',
   casier: 'casier',
+  quantite: 'quantite',
+  prixUnitaire: 'prix unit',
+  prixTotal: 'prix total',
+} as const;
+
+const INTITULES_NEGATIF = {
+  reference: 'ref',
   quantite: 'quantite',
   prixUnitaire: 'prix unit',
   prixTotal: 'prix total',
@@ -297,6 +309,102 @@ function lireStock(
   };
 }
 
+/**
+ * « EDITION DU STOCK NEGATIF » : groupes « Constructeur : X » (libellé en 1re colonne, nom plus
+ * loin), lignes Réf. / Fam. stat. / Quantité / Prix unit. / Prix total, « Totaux » par groupe
+ * (quantité et valeur, sans nombre de références), puis un « Récapitulatif » qui clôt la lecture.
+ */
+function lireStockNegatif(
+  feuille: FeuilleXlsx,
+  valorisation: Valorisation,
+  dateStock: string,
+): ExportStockNegatif {
+  const { lignes } = feuille;
+  const reperage = reperer(lignes, INTITULES_NEGATIF);
+  const editeLe = chercherEnTete(lignes, MOTIF_LE);
+  if (reperage === null || editeLe === null) throw erreur('exportNonReconnu');
+  const { colonnes } = reperage;
+  const articles = new Map<string, ArticleStock>();
+  const avertissements: string[] = [];
+  let groupe: Groupe | null = null;
+
+  for (const ligne of lignes.slice(reperage.index + 1)) {
+    const cellules = ligne.cellules;
+    const textes = cellules.map((c) => texteDe(c).trim());
+    if (textes.some((t) => LIBELLE_RECAPITULATIF.test(t))) break;
+    const libelleConstructeur = textes.findIndex((t) => LIBELLE_CONSTRUCTEUR.test(t));
+    if (libelleConstructeur !== -1 && libelleConstructeur <= colonnes.reference) {
+      const constructeur = textes.slice(libelleConstructeur + 1).find((t) => t !== '');
+      groupe = { constructeur: constructeur ?? '', nb: 0, qte: 0, valeur: 0 };
+      continue;
+    }
+    const reference = textes[colonnes.reference] ?? '';
+    if (normaliserIntitule(reference) === LIBELLE_TOTAUX) {
+      const qte = cellules[colonnes.quantite];
+      const valeur = cellules[colonnes.prixTotal];
+      if (groupe === null || !estNombre(qte) || !estNombre(valeur)) throw erreur('exportIllisible');
+      if (
+        versCentiemesNombre(qte) !== groupe.qte ||
+        Math.abs(versCentiemesNombre(valeur) - groupe.valeur) > Math.max(1, groupe.nb)
+      ) {
+        throw erreur('exportTotauxIncoherents');
+      }
+      groupe = null;
+      continue;
+    }
+    const quantite = cellules[colonnes.quantite];
+    const prixUnitaire = cellules[colonnes.prixUnitaire];
+    const prixTotal = cellules[colonnes.prixTotal];
+    if (estVide(quantite) && estVide(prixUnitaire) && estVide(prixTotal)) continue;
+    if (normaliserIntitule(reference) === INTITULES_NEGATIF.reference) continue;
+    if (
+      reference === '' ||
+      groupe === null ||
+      !estNombre(quantite) ||
+      !estNombre(prixUnitaire) ||
+      !estNombre(prixTotal)
+    ) {
+      throw erreur('exportIllisible');
+    }
+    const article: ArticleStock = {
+      constructeur: groupe.constructeur,
+      reference: texteDe(cellules[colonnes.reference]),
+      designation: '',
+      casier: '',
+      qteCentiemes: versCentiemesNombre(quantite),
+      prixUnitaireCentimes: versCentiemesNombre(prixUnitaire),
+      valeurCentimes: versCentiemesNombre(prixTotal),
+    };
+    groupe.nb++;
+    groupe.qte += article.qteCentiemes;
+    groupe.valeur += article.valeurCentimes;
+    const cle = cleArticle(article.constructeur, article.reference);
+    const existant = articles.get(cle);
+    if (existant === undefined) {
+      articles.set(cle, article);
+    } else {
+      existant.qteCentiemes += article.qteCentiemes;
+      existant.valeurCentimes += article.valeurCentimes;
+      avertissements.push(
+        `${article.constructeur} ${article.reference} : présent deux fois, quantités additionnées.`,
+      );
+    }
+  }
+  if (groupe !== null) throw erreur('exportIllisible');
+  if (articles.size === 0) throw erreur('exportSansArticle');
+  const piedGauche = chercherPied(lignes);
+  return {
+    nature: 'stockNegatif',
+    valorisation,
+    dateStock,
+    editeLe: horodatage(editeLe),
+    articles,
+    piedGauche,
+    site: extraireSite(piedGauche),
+    avertissements,
+  };
+}
+
 function lireEcartsXlsx(feuille: FeuilleXlsx): ExportEcarts {
   const { lignes } = feuille;
   const reperage = reperer(lignes, INTITULES_ECARTS);
@@ -376,6 +484,12 @@ function lireEcartsXlsx(feuille: FeuilleXlsx): ExportEcarts {
  * classeur, `exportIllisible` / `exportTotauxIncoherents` si sa lecture n'est pas sûre.
  */
 export function lireExportDbs(feuille: FeuilleXlsx): ExportDbs {
+  const negatif = chercherEnTete(feuille.lignes, MOTIF_EDITION_NEGATIF);
+  const valorisationNegatif = chercherEnTete(feuille.lignes, MOTIF_VALORISATION_NEGATIF);
+  if (negatif !== null && valorisationNegatif !== null) {
+    const pmp = valorisationNegatif[1]?.toUpperCase() === 'PMP';
+    return lireStockNegatif(feuille, pmp ? 'PMP' : 'PA', negatif[1] ?? '');
+  }
   const edition = chercherEnTete(feuille.lignes, MOTIF_EDITION_STOCK);
   const valorisation = chercherEnTete(feuille.lignes, MOTIF_VALORISATION);
   if (edition !== null && valorisation !== null) {

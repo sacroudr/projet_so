@@ -4,11 +4,13 @@ import {
   type EcartStock,
   type ExportEcarts,
   type ExportStock,
+  type ExportStockNegatif,
 } from './stock';
 
 /**
  * Demande 4 — contrôle du stock après inventaire (demande4-requirements §3, §4) :
- * Stock initial PMP + Écarts positifs − Écarts négatifs = Stock final PMP, en quantité
+ * Stock initial PMP − Stock négatif + Écarts positifs − Écarts négatifs = Stock final PMP
+ * (équation de Sonia, 13/12/2026 ; le stock négatif est facultatif), en quantité
  * (centièmes) et en valeur (centimes), article par article (clé Constructeur + Référence),
  * avec la cause probable de chaque anomalie. Calculs en entiers uniquement.
  */
@@ -71,6 +73,8 @@ export interface ArticleControle {
   designation: string;
   casier: string;
   initial: LigneStockControle | null;
+  /** Ligne du stock négatif (quantité et valeur négatives) ; null si absent ou non fourni. */
+  negatif: LigneStockControle | null;
   final: LigneStockControle | null;
   ecart: EcartStock | null;
   theorique: QteValeur;
@@ -88,6 +92,8 @@ export interface ArticleControle {
 
 export interface Equation {
   initial: QteValeur;
+  /** Valeur absolue du stock négatif, retranchée ; null si le fichier n'est pas fourni. */
+  stockNegatif: QteValeur | null;
   positifs: QteValeur;
   /** Valeur absolue des écarts négatifs. */
   negatifs: QteValeur;
@@ -104,6 +110,7 @@ export interface EntreesControle {
   initial: ExportStock;
   ecarts: ExportEcarts;
   final: ExportStock;
+  stockNegatif?: ExportStockNegatif | null;
   initialPa?: ExportStock | null;
   finalPa?: ExportStock | null;
 }
@@ -116,7 +123,14 @@ export interface ResultatControleStock {
   /** Articles en anomalie, triés par |écart de valeur| décroissant. */
   anomalies: ArticleControle[];
   parCause: Record<CodeCause, SyntheseCause>;
-  nombres: { initial: number; final: number; ecarts: number; controles: number };
+  nombres: {
+    initial: number;
+    /** Articles du stock négatif ; null si le fichier n'est pas fourni. */
+    negatif: number | null;
+    final: number;
+    ecarts: number;
+    controles: number;
+  };
   /** Somme des Mont. Ecart lus (centimes) et « Valeur des écarts » DBS (euros, non arrondie). */
   valeurEcartsCalculee: number;
   valeurEcartsDbs: number | null;
@@ -170,6 +184,7 @@ const zero = (): QteValeur => ({ qte: 0, valeur: 0 });
 
 export function controlerStock(entrees: EntreesControle): ResultatControleStock {
   const { initial, ecarts, final } = entrees;
+  const stockNegatif = entrees.stockNegatif ?? null;
   const initialPa = entrees.initialPa ?? null;
   const finalPa = entrees.finalPa ?? null;
   const avecPa = initialPa !== null || finalPa !== null;
@@ -178,19 +193,26 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
     ...initial.articles.keys(),
     ...final.articles.keys(),
     ...ecarts.lignes.keys(),
+    ...(stockNegatif?.articles.keys() ?? []),
   ]);
 
   const articles: ArticleControle[] = [];
   for (const cle of cles) {
     const ini = initial.articles.get(cle);
+    const neg = stockNegatif?.articles.get(cle);
     const fin = final.articles.get(cle);
     const ecart = ecarts.lignes.get(cle) ?? null;
     const source = fin ?? ini;
     const ligneInitiale = versLigne(ini);
+    const ligneNegative = versLigne(neg);
     const ligneFinale = versLigne(fin);
+    // Le stock négatif (quantité et valeur < 0) s'ajoute au stock initial : « − Stock négatif ».
     const theorique: QteValeur = {
-      qte: (ligneInitiale?.qte ?? 0) + (ecart?.ecartCentiemes ?? 0),
-      valeur: (ligneInitiale?.valeur ?? 0) + (ecart?.montantEcartCentimes ?? 0),
+      qte: (ligneInitiale?.qte ?? 0) + (ligneNegative?.qte ?? 0) + (ecart?.ecartCentiemes ?? 0),
+      valeur:
+        (ligneInitiale?.valeur ?? 0) +
+        (ligneNegative?.valeur ?? 0) +
+        (ecart?.montantEcartCentimes ?? 0),
     };
     const difference: QteValeur = {
       qte: (ligneFinale?.qte ?? 0) - theorique.qte,
@@ -207,6 +229,7 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
       designation: source?.designation ?? ecart?.designation ?? '',
       casier: source?.casier ?? ecart?.localisation ?? '',
       initial: ligneInitiale,
+      negatif: ligneNegative,
       final: ligneFinale,
       ecart,
       theorique,
@@ -234,6 +257,12 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
   };
   const totalInitial = somme(initial.articles.values());
   const totalFinal = somme(final.articles.values());
+  const totalNegatif = stockNegatif === null ? null : somme(stockNegatif.articles.values());
+  // Valeur absolue du stock négatif : retranchée du stock initial.
+  const retraitNegatif: QteValeur | null =
+    totalNegatif === null
+      ? null
+      : { qte: -totalNegatif.qte || 0, valeur: -totalNegatif.valeur || 0 };
   const positifs = zero();
   const negatifs = zero();
   let valeurEcartsCalculee = 0;
@@ -245,8 +274,8 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
     valeurEcartsCalculee += ligne.montantEcartCentimes;
   }
   const theorique: QteValeur = {
-    qte: totalInitial.qte + positifs.qte - negatifs.qte,
-    valeur: totalInitial.valeur + positifs.valeur - negatifs.valeur,
+    qte: totalInitial.qte - (retraitNegatif?.qte ?? 0) + positifs.qte - negatifs.qte,
+    valeur: totalInitial.valeur - (retraitNegatif?.valeur ?? 0) + positifs.valeur - negatifs.valeur,
   };
   const difference: QteValeur = {
     qte: totalFinal.qte - theorique.qte,
@@ -276,6 +305,7 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
   return {
     equation: {
       initial: totalInitial,
+      stockNegatif: retraitNegatif,
       positifs,
       negatifs,
       theorique,
@@ -288,6 +318,7 @@ export function controlerStock(entrees: EntreesControle): ResultatControleStock 
     parCause,
     nombres: {
       initial: initial.articles.size,
+      negatif: stockNegatif?.articles.size ?? null,
       final: final.articles.size,
       ecarts: ecarts.lignes.size,
       controles: cles.size,

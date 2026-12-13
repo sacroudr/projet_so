@@ -86,6 +86,16 @@ function colonnesArticles(avecPa: boolean, avecStatut: boolean): ColonneArticle[
       cellule: (a) => nombre(a.initial?.valeur, 'montant'),
     },
     {
+      intitule: 'Qté stock négatif',
+      largeur: 12,
+      cellule: (a) => nombre(a.negatif?.qte, 'quantiteSigne'),
+    },
+    {
+      intitule: 'Valeur stock négatif',
+      largeur: 14,
+      cellule: (a) => nombre(a.negatif?.valeur, 'montantSigne'),
+    },
+    {
       intitule: 'Écart',
       largeur: 10,
       cellule: (a) => nombre(a.ecart?.ecartCentiemes, 'quantiteSigne'),
@@ -199,7 +209,7 @@ function feuilleSynthese(controle: ControleStockTermine, dateGeneration: Date): 
   ajouter(
     texte(
       resultat.conforme
-        ? 'Stock initial + écarts positifs − écarts négatifs = stock final DBS (tolérance 0,01 € sur la valeur).'
+        ? 'Stock initial − stock négatif + écarts positifs − écarts négatifs = stock final DBS (tolérance 0,01 € sur la valeur).'
         : `Différence de ${formaterQuantiteSignee(equation.difference.qte)} en quantité et de ${formaterMontantSigne(equation.difference.valeur)} en valeur (tolérance ${formaterMontant(TOLERANCE_VALEUR_CENTIMES)}).`,
       'note',
     ),
@@ -214,6 +224,15 @@ function feuilleSynthese(controle: ControleStockTermine, dateGeneration: Date): 
     texte('Stock initial'),
     nombre(equation.initial.qte, 'quantite'),
     nombre(equation.initial.valeur, 'montant'),
+  );
+  ajouter(
+    ...(equation.stockNegatif === null
+      ? [texte('− Stock négatif (non fourni)')]
+      : [
+          texte('− Stock négatif'),
+          nombre(equation.stockNegatif.qte, 'quantite'),
+          nombre(equation.stockNegatif.valeur, 'montant'),
+        ]),
   );
   ajouter(
     texte('+ Écarts positifs'),
@@ -243,10 +262,13 @@ function feuilleSynthese(controle: ControleStockTermine, dateGeneration: Date): 
   ajouter();
   ajouter(texte('Articles', 'entete'), texte('Nombre', 'entete'));
   ajouter(texte('Stock initial'), entier(resultat.nombres.initial));
+  if (resultat.nombres.negatif !== null) {
+    ajouter(texte('Stock négatif'), entier(resultat.nombres.negatif));
+  }
   ajouter(texte('Liste des écarts'), entier(resultat.nombres.ecarts));
   ajouter(texte('Stock final'), entier(resultat.nombres.final));
   ajouter(
-    texte('Articles contrôlés (au moins un des trois fichiers)'),
+    texte('Articles contrôlés (présents dans au moins un fichier)'),
     entier(resultat.nombres.controles),
   );
   ajouter(texte('Articles en anomalie', 'gras'), entier(resultat.anomalies.length));

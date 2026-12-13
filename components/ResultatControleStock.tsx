@@ -123,8 +123,8 @@ function Equation({ controle }: { controle: ControleStockTermine }) {
   const lignes: Array<{
     operateur: string;
     libelle: string;
-    qte: number;
-    valeur: number;
+    qte: number | null;
+    valeur: number | null;
     total?: boolean;
   }> = [
     {
@@ -132,6 +132,12 @@ function Equation({ controle }: { controle: ControleStockTermine }) {
       libelle: 'Stock initial',
       qte: equation.initial.qte,
       valeur: equation.initial.valeur,
+    },
+    {
+      operateur: '−',
+      libelle: equation.stockNegatif === null ? 'Stock négatif (non fourni)' : 'Stock négatif',
+      qte: equation.stockNegatif?.qte ?? null,
+      valeur: equation.stockNegatif?.valeur ?? null,
     },
     {
       operateur: '+',
@@ -170,8 +176,8 @@ function Equation({ controle }: { controle: ControleStockTermine }) {
       </div>
       <table data-testid="equation" className="w-full border-separate border-spacing-0 text-sm">
         <caption className="sr-only">
-          Stock initial plus écarts positifs moins écarts négatifs égale stock final, en quantité et
-          en valeur PMP
+          Stock initial moins stock négatif plus écarts positifs moins écarts négatifs égale stock
+          final, en quantité et en valeur PMP
         </caption>
         <thead>
           <tr className="text-xs font-semibold tracking-[0.02em] text-fg-muted">
@@ -204,10 +210,10 @@ function Equation({ controle }: { controle: ControleStockTermine }) {
                 {l.libelle}
               </th>
               <td className={`${cellule} ${l.total ? 'border-t border-border-strong' : ''}`}>
-                {formaterQuantite(l.qte)}
+                {l.qte === null ? '—' : formaterQuantite(l.qte)}
               </td>
               <td className={`${cellule} ${l.total ? 'border-t border-border-strong' : ''}`}>
-                {formaterMontant(l.valeur)}
+                {l.valeur === null ? '—' : formaterMontant(l.valeur)}
               </td>
             </tr>
           ))}
@@ -379,7 +385,7 @@ export function ResultatControleStock({
               </h2>
               <p className="max-w-[68ch] text-sm text-fg-muted">
                 {conforme
-                  ? 'Stock initial + écarts positifs − écarts négatifs = stock final DBS, en quantité et en valeur PMP (à 0,01 € près).'
+                  ? 'Stock initial − stock négatif + écarts positifs − écarts négatifs = stock final DBS, en quantité et en valeur PMP (à 0,01 € près).'
                   : `Le stock final DBS ne correspond pas au stock initial corrigé des écarts : ${formaterQuantiteSignee(equation.difference.qte)} en quantité, ${formaterMontantSigne(equation.difference.valeur)} en valeur PMP.`}
               </p>
             </div>

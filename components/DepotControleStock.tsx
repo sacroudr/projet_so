@@ -40,6 +40,9 @@ function detailFichier(lu: ExportDbs): string {
   if (lu.nature === 'stock') {
     return `Édité le ${lu.editeLe.texte} · ${nombreFr(lu.articles.size)} articles`;
   }
+  if (lu.nature === 'stockNegatif') {
+    return `Stock négatif au ${lu.dateStock} · ${nombreFr(lu.articles.size)} articles`;
+  }
   return `Inventaire du ${lu.inventaireDu.texte} · ${nombreFr(lu.lignes.size)} articles en écart`;
 }
 
@@ -97,7 +100,9 @@ function LigneEmplacement({
           <p className="text-sm text-fg-subtle">
             {emplacement.obligatoire
               ? 'En attente du fichier'
-              : 'Aide à expliquer les écarts de prix (PA)'}
+              : emplacement.id === 'negatifPmp'
+                ? 'Retranché du stock initial dans l’équation'
+                : 'Aide à expliquer les écarts de prix (PA)'}
           </p>
         )}
       </div>

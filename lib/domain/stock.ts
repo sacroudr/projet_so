@@ -71,7 +71,19 @@ export interface ExportEcarts extends ExportCommun {
   valeurEcartsDbs: number | null;
 }
 
-export type ExportDbs = ExportStock | ExportEcarts;
+/**
+ * « EDITION DU STOCK NEGATIF au jj/mm/aaaa » (Valorisé par le PMP) : articles en stock négatif,
+ * absents de l'export « Stock ». Quantités et valeurs négatives, telles que DBS les édite.
+ */
+export interface ExportStockNegatif extends ExportCommun {
+  nature: 'stockNegatif';
+  valorisation: Valorisation;
+  dateStock: string;
+  editeLe: Horodatage;
+  articles: Map<string, ArticleStock>;
+}
+
+export type ExportDbs = ExportStock | ExportEcarts | ExportStockNegatif;
 
 /** Séparateur de la clé (caractère de contrôle « séparateur d'unité », absent des textes DBS). */
 const SEPARATEUR_CLE = '\u001f';

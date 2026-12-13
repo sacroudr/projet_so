@@ -1,18 +1,25 @@
 import { controlerStock, type ResultatControleStock } from '../domain/controleStock';
 import { nomFichierControleStock } from '../domain/site';
-import type { ExportDbs, ExportEcarts, ExportStock, Valorisation } from '../domain/stock';
+import type {
+  ExportDbs,
+  ExportEcarts,
+  ExportStock,
+  ExportStockNegatif,
+  Valorisation,
+} from '../domain/stock';
 import { ErreurLecture } from '../erreurs';
 import { MESSAGES } from '../messages';
 import type { FichierDepose } from './traiterFichier';
 
 /**
  * Demande 4 — orchestration du contrôle du stock, sans React ni DOM : lecture et reconnaissance
- * de chaque classeur déposé (en une fois ou un par un), affectation aux 5 emplacements,
+ * de chaque classeur déposé (en une fois ou un par un), affectation aux 6 emplacements,
  * contrôles de cohérence entre fichiers, puis calcul (lib/domain/controleStock.ts).
  * Rien n'est envoyé : les classeurs sont lus dans le navigateur.
  */
 
-export type Emplacement = 'initialPmp' | 'ecartsPmp' | 'finalPmp' | 'initialPa' | 'finalPa';
+export type Emplacement =
+  'initialPmp' | 'ecartsPmp' | 'finalPmp' | 'negatifPmp' | 'initialPa' | 'finalPa';
 
 export interface DescriptionEmplacement {
   id: Emplacement;
@@ -20,11 +27,15 @@ export interface DescriptionEmplacement {
   obligatoire: boolean;
 }
 
-/** Les 5 emplacements, dans l'ordre de l'écran (§2) : 3 obligatoires puis 2 facultatifs. */
+/**
+ * Les 6 emplacements, dans l'ordre de l'écran (§2) : 3 obligatoires puis 3 facultatifs (stock
+ * négatif PMP, retranché du stock initial dans l'équation ; stocks au PA).
+ */
 export const EMPLACEMENTS: readonly DescriptionEmplacement[] = [
   { id: 'initialPmp', libelle: 'Stock initial PMP', obligatoire: true },
   { id: 'ecartsPmp', libelle: 'Écarts PMP', obligatoire: true },
   { id: 'finalPmp', libelle: 'Stock final PMP', obligatoire: true },
+  { id: 'negatifPmp', libelle: 'Stock négatif PMP', obligatoire: false },
   { id: 'initialPa', libelle: 'Stock initial PA', obligatoire: false },
   { id: 'finalPa', libelle: 'Stock final PA', obligatoire: false },
 ];
@@ -98,6 +109,8 @@ const estStock = (f: FichierReconnu): f is FichierReconnu & { export: ExportStoc
   f.export.nature === 'stock';
 const estEcarts = (f: FichierReconnu): f is FichierReconnu & { export: ExportEcarts } =>
   f.export.nature === 'ecarts';
+const estNegatif = (f: FichierReconnu): f is FichierReconnu & { export: ExportStockNegatif } =>
+  f.export.nature === 'stockNegatif';
 
 const NOM_VALORISATION: Readonly<Record<Valorisation, string>> = {
   PMP: 'au PMP',
@@ -117,7 +130,24 @@ export function ajouterFichiers(
   const refus: FichierRefuse[] = [];
   for (const fichier of nouveaux) {
     const lu = fichier.export;
-    if (lu.nature === 'ecarts') {
+    if (lu.nature === 'stockNegatif') {
+      if (lu.valorisation !== 'PMP') {
+        refus.push({
+          nom: fichier.nom,
+          message:
+            'Ce stock négatif est valorisé au prix d’achat (PA) : déposer le stock négatif valorisé par le PMP.',
+        });
+        continue;
+      }
+      const deja = fichiers.find(estNegatif);
+      if (deja !== undefined) {
+        refus.push({
+          nom: fichier.nom,
+          message: `Un « Stock négatif » est déjà déposé (${deja.nom}) : retirer l’un des deux fichiers.`,
+        });
+        continue;
+      }
+    } else if (lu.nature === 'ecarts') {
       const deja = fichiers.find(estEcarts);
       if (deja !== undefined) {
         refus.push({
@@ -253,6 +283,7 @@ export function affecter(depot: DepotStock): Affectation {
       initialPmp: affPmp.initial,
       ecartsPmp: ecarts,
       finalPmp: affPmp.final,
+      negatifPmp: depot.fichiers.find(estNegatif) ?? null,
       initialPa: affPa.initial,
       finalPa: affPa.final,
     },
@@ -315,6 +346,24 @@ export function verifierCoherence(
     });
   }
 
+  // Stock négatif : à éditer au même moment que le stock initial, avant l'inventaire.
+  const negatif = emplacements.negatifPmp?.export;
+  const initialPmp = emplacements.initialPmp?.export;
+  if (negatif?.nature === 'stockNegatif') {
+    const reference =
+      initialPmp?.nature === 'stock'
+        ? { date: initialPmp.dateStock, quoi: 'le stock initial PMP' }
+        : ecarts?.nature === 'ecarts'
+          ? { date: ecarts.dateInventaire, quoi: 'l’inventaire' }
+          : null;
+    if (reference !== null && negatif.dateStock !== reference.date) {
+      problemes.push({
+        niveau: 'avertissement',
+        message: `Le stock négatif est au ${negatif.dateStock}, ${reference.quoi} au ${reference.date} : le stock négatif doit être édité au même moment que le stock initial, avant l’inventaire. Vérifier le fichier.`,
+      });
+    }
+  }
+
   for (const [initial, final, nom] of [
     ['initialPmp', 'finalPmp', 'PMP'],
     ['initialPa', 'finalPa', 'PA'],
@@ -365,6 +414,9 @@ function detailSource(lu: ExportDbs): string {
   if (lu.nature === 'stock') {
     return `Stock au ${lu.dateStock}, édité le ${lu.editeLe.texte}`;
   }
+  if (lu.nature === 'stockNegatif') {
+    return `Stock négatif au ${lu.dateStock}, édité le ${lu.editeLe.texte}`;
+  }
   return `Inventaire du ${lu.inventaireDu.texte}${lu.editeLe === null ? '' : `, édité le ${lu.editeLe.texte}`}`;
 }
 
@@ -387,6 +439,10 @@ export function lancerControle(
     initial,
     ecarts,
     final,
+    stockNegatif:
+      emplacements.negatifPmp?.export.nature === 'stockNegatif'
+        ? emplacements.negatifPmp.export
+        : null,
     initialPa: pa('initialPa'),
     finalPa: pa('finalPa'),
   });

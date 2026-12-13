@@ -216,7 +216,7 @@ describe('reconnaissance des exports DBS par leur contenu', () => {
     const lus = Object.values(FICHIERS).map(lireExport);
     expect(
       lus.map((e) =>
-        e.nature === 'stock'
+        e.nature !== 'ecarts'
           ? [e.nature, e.valorisation, e.dateStock, e.editeLe.texte, e.site]
           : [e.nature, e.dateInventaire, e.inventaireDu.texte, e.editeLe?.texte, e.site],
       ),
@@ -331,6 +331,7 @@ describe('calculs et classement sur les exemples (§5)', () => {
   it('équation globale exactement comme le §5, verdict « Non conforme »', () => {
     expect(resultat.equation).toEqual({
       initial: { qte: 2170770, valeur: 61147176 },
+      stockNegatif: null,
       positifs: { qte: 225800, valeur: 3056872 },
       negatifs: { qte: 278320, valeur: 4702196 },
       theorique: { qte: 2118250, valeur: 59501852 },
@@ -341,7 +342,13 @@ describe('calculs et classement sur les exemples (§5)', () => {
     expect(formaterQuantite(resultat.equation.initial.qte)).toBe('21 707,7');
     expect(formaterMontantSigne(resultat.equation.difference.valeur)).toBe('+7 673,63 €');
     expect(resultat.valeurEcartsCalculee).toBe(-1645324);
-    expect(resultat.nombres).toEqual({ initial: 4068, final: 3988, ecarts: 1121, controles: 4307 });
+    expect(resultat.nombres).toEqual({
+      initial: 4068,
+      negatif: null,
+      final: 3988,
+      ecarts: 1121,
+      controles: 4307,
+    });
   });
 
   it('76 anomalies : A 23 / B 24 / C 5 / D 15 / E 2 / F 7, avec écarts de quantité et montants', () => {
@@ -455,6 +462,7 @@ describe('dépôt : reconnaissance, affectation aux emplacements, cohérence', (
       initialPmp: 'stock_initial_pmp.xlsx',
       ecartsPmp: 'ecarts_pmp.xlsx',
       finalPmp: 'stock_final_pmp.xlsx',
+      negatifPmp: null,
       initialPa: 'stock_initial_pa.xlsx',
       finalPa: 'stock_final_pa.xlsx',
     });
