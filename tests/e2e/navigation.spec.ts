@@ -50,7 +50,7 @@ test.describe('barre de navigation', () => {
   test('quatre étapes numérotées dans l’ordre ; l’étape courante est mise en évidence ; navigation libre à la souris', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/ecarts');
     // Liste ordonnée de 4 étapes ; noms accessibles « Étape N : <libellé> », dans l'ordre.
     await expect(navigation(page).getByRole('list')).toHaveCount(1);
     // Les traits entre étapes sont des <li aria-hidden> : seules les étapes comptent.
@@ -86,11 +86,11 @@ test.describe('barre de navigation', () => {
     await expect(page).toHaveURL(/\/ecarts-n2$/);
     await verifierActif(page, N3);
     await lien(page, ECARTS).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/ecarts$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
 
     await lien(page, TRI).click();
-    await expect(page).toHaveURL(/\/tri-liste$/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { level: 1, name: TRI })).toBeVisible();
     await expect(page).toHaveTitle(TRI);
     await verifierActif(page, TRI);
@@ -112,7 +112,7 @@ test.describe('barre de navigation', () => {
     await expect(page.getByText('Étape 4 · Contrôle du stock')).toBeVisible();
 
     await lien(page, ECARTS).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/ecarts$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Liste de comptage' })).toBeVisible();
     await verifierActif(page, ECARTS);
   });
@@ -208,7 +208,7 @@ test.describe('barre de navigation', () => {
     page,
   }) => {
     const deuxiemePersonne = /\p{L}{2,}ez\b|\b(?:vous|votre|vos)\b/iu;
-    for (const chemin of ['/', '/tri-liste', '/ecarts-n2', '/controle-stock']) {
+    for (const chemin of ['/', '/', '/ecarts-n2', '/controle-stock']) {
       await page.goto(chemin);
       await expect(page.getByText(/^Glisser-déposer ici/)).toBeVisible();
       expect(await page.locator('body').innerText()).not.toMatch(deuxiemePersonne);
@@ -218,7 +218,7 @@ test.describe('barre de navigation', () => {
   test('accessible au clavier : Tab sur les liens, Entrée pour changer de page', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/ecarts');
     // Lien d'évitement d'abord (visible au focus), puis le logo (retour à l'accueil).
     await page.keyboard.press('Tab');
     const evitement = page.getByRole('link', { name: 'Aller au contenu' });
@@ -239,7 +239,7 @@ test.describe('barre de navigation', () => {
     await page.keyboard.press('Shift+Tab');
     await expect(lien(page, TRI)).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/tri-liste$/);
+    await expect(page).toHaveURL(/\/$/);
     await verifierActif(page, TRI);
     // La barre fait partie de la coque commune : le focus reste sur le lien activé, et les
     // tabulations suivantes atteignent le dernier onglet puis le dépôt de la nouvelle page.
@@ -257,22 +257,23 @@ test.describe('barre de navigation', () => {
   test('lien d’évitement : Entrée amène au contenu ; le logo ramène à l’accueil', async ({
     page,
   }) => {
-    await page.goto('/tri-liste');
+    await page.goto('/ecarts');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     await expect(page.locator('main')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeFocused();
 
+    // Le logo ramène à l'accueil, qui est l'étape 1 (tri de la liste).
     await page.getByRole('link', { name: 'Gueudet' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await verifierActif(page, ECARTS);
+    await verifierActif(page, TRI);
   });
 
-  test('accès direct à /tri-liste : en-têtes de sécurité, onglet actif, dépôt propre à la page', async ({
+  test('accès direct à l’accueil (étape 1, tri) : en-têtes de sécurité, onglet actif, dépôt propre à la page', async ({
     page,
   }, info) => {
-    const reponse = await page.goto('/tri-liste');
+    const reponse = await page.goto('/');
     expect(reponse?.headers()['content-security-policy']).toContain("object-src 'none'");
     expect(reponse?.headers()['x-robots-tag']).toContain('noindex');
     await verifierActif(page, TRI);
@@ -287,7 +288,7 @@ test.describe('barre de navigation', () => {
   test('page 3 au clavier : Entrée sur le 3e onglet, aria-current, puis le dépôt', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/ecarts');
     for (let i = 0; i < 5; i++) await page.keyboard.press('Tab');
     await expect(lien(page, N3)).toBeFocused();
     await page.keyboard.press('Enter');

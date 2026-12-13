@@ -16,7 +16,7 @@ const TAILLES = [
   { width: 1280, height: 800 },
   { width: 1920, height: 1080 },
 ] as const;
-const ETAPES = ['/', '/tri-liste', '/ecarts-n2', '/controle-stock'] as const;
+const ETAPES = ['/', '/', '/ecarts-n2', '/controle-stock'] as const;
 
 test.describe('captures du parcours en étapes', () => {
   let surveillance: Surveillance;

@@ -208,7 +208,7 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
   it('libellés des onglets', () => {
     expect(OUTILS.ecarts.libelle).toBe('Liste des écarts → Liste de comptage N°2');
     expect(OUTILS.triListe.libelle).toBe('Trier la liste des pièces non comptées');
-    expect(OUTILS.triListe.href).toBe('/tri-liste');
+    expect(OUTILS.triListe.href).toBe('/');
     expect(OUTILS.ecartsN2.libelle).toBe('Liste des écarts N°2 → Liste de comptage N°3');
     expect(OUTILS.ecartsN2.href).toBe('/ecarts-n2');
     expect(OUTILS.controleStock.libelle).toBe('Contrôle du stock après inventaire');

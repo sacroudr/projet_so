@@ -34,13 +34,13 @@ interface CasOutil {
 const OUTILS: readonly CasOutil[] = [
   {
     outil: 'outil 1',
-    chemin: '/',
+    chemin: '/ecarts',
     fixture: 'exemple3.pdf',
     titre: 'liste_de_comptage_CAMPING_CAR_DE_L_ODON',
   },
   {
     outil: 'outil 2',
-    chemin: '/tri-liste',
+    chemin: '/',
     fixture: 'liste_melangee_2p.pdf',
     titre: 'liste_de_comptage_triee_CAMPING_CAR_DE_L_ODON',
   },
@@ -121,7 +121,7 @@ test.describe('Imprimer garde le nom du fichier', () => {
     context,
   }) => {
     await simulerNavigateurNonChromium(page);
-    await page.goto('/');
+    await page.goto('/ecarts');
     await deposerParBouton(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toBeVisible();
     const nouvelOnglet = context.waitForEvent('page');
@@ -150,7 +150,7 @@ test.describe('Imprimer garde le nom du fichier', () => {
     context,
   }) => {
     await desactiverVisionneusePdf(page);
-    await page.goto('/');
+    await page.goto('/ecarts');
     await deposerParBouton(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toBeVisible();
     let onglets = 0;
@@ -173,7 +173,7 @@ test.describe('Imprimer garde le nom du fichier', () => {
     await page.addInitScript(() => {
       Object.defineProperty(HTMLIFrameElement.prototype, 'contentWindow', { get: () => null });
     });
-    await page.goto('/');
+    await page.goto('/ecarts');
     await deposerParBouton(page, 'exemple3.pdf');
     await expect(page.getByTestId('recapitulatif')).toBeVisible();
     const titreSite = await page.title();

@@ -63,11 +63,11 @@ test.describe('captures du design system', () => {
   test('page « Liste des écarts → Liste de comptage »', async ({ page }) => {
     test.setTimeout(120_000);
     await capturerScene(page, 'ecarts-accueil', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await expect(p.getByTestId('zone-depot')).toBeVisible();
     });
     await capturerScene(page, 'ecarts-succes-exemple1', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await deposerParBouton(p, 'exemple1.pdf');
       await expect(p.getByTestId('recapitulatif')).toHaveText(
         '646 articles · 202 sans casier · 24 pages',
@@ -75,12 +75,12 @@ test.describe('captures du design system', () => {
       );
     });
     await capturerScene(page, 'ecarts-erreur', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await deposerParBouton(p, 'modele.pdf');
       await expect(p.getByRole('heading', { name: 'Fichier refusé' })).toBeFocused();
     });
     await capturerScene(page, 'ecarts-erreur-pas-pdf', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await p.locator('input[type="file"]').setInputFiles({
         name: 'notes.txt',
         mimeType: 'text/plain',
@@ -90,7 +90,7 @@ test.describe('captures du design system', () => {
     });
     const illisible = await etatIllisible();
     await capturerScene(page, 'ecarts-anomalies', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await p.locator('input[type="file"]').setInputFiles({
         name: 'etat-ligne-illisible.pdf',
         mimeType: 'application/pdf',
@@ -99,7 +99,7 @@ test.describe('captures du design system', () => {
       await expect(p.getByRole('heading', { name: 'Liste non générée' })).toBeFocused();
     });
     await capturerScene(page, 'navigation-focus-clavier', async (p) => {
-      await p.goto('/');
+      await p.goto('/ecarts');
       await p.keyboard.press('Tab');
       await expect(p.getByRole('link', { name: 'Aller au contenu' })).toBeFocused();
     });
@@ -108,16 +108,16 @@ test.describe('captures du design system', () => {
   test('page « Trier la liste des pièces non comptées »', async ({ page }) => {
     test.setTimeout(120_000);
     await capturerScene(page, 'tri-accueil', async (p) => {
-      await p.goto('/tri-liste');
+      await p.goto('/');
       await expect(p.getByTestId('zone-depot')).toBeVisible();
     });
     await capturerScene(page, 'tri-succes-seclin', async (p) => {
-      await p.goto('/tri-liste');
+      await p.goto('/');
       await deposerParBouton(p, 'liste_reelle_non_triee.pdf');
       await expect(p.getByTestId('site')).toHaveText('SECLIN', { timeout: 20_000 });
     });
     await capturerScene(page, 'tri-renvoi-croise', async (p) => {
-      await p.goto('/tri-liste');
+      await p.goto('/');
       await deposerParBouton(p, 'exemple3.pdf');
       await expect(p.getByRole('heading', { name: 'Fichier refusé' })).toBeFocused();
     });

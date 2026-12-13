@@ -110,7 +110,7 @@ test.describe(`capacité : ${PAGES} pages`, () => {
     // Une zone par feuille, 40 lignes au plus (03/12/2026) : 102 feuilles (93 sans les zones),
     // même valeur que le test de capacité Node (robustesse-performance.test.ts).
     const nbPagesSortie = 102;
-    await page.goto('/');
+    await page.goto('/ecarts');
 
     const { mesure, pdf, nomFichier } = await parcourir(
       page,
@@ -140,7 +140,7 @@ test.describe(`capacité : ${PAGES} pages`, () => {
     const nbSansCasier = lignes.filter((l) => l.casier.trim() === '').length;
     // Une zone par feuille : 105 feuilles pour 4 000 lignes (100 sans les zones).
     const nbPagesSortie = 105;
-    await page.goto('/tri-liste');
+    await page.goto('/');
 
     const { mesure, pdf, nomFichier } = await parcourir(
       page,

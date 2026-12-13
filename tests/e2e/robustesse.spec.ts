@@ -79,7 +79,7 @@ test.describe('robustesse du parcours', () => {
       if (m.type() === 'error') erreursConsole.push(m.text());
     });
     page.on('pageerror', (e) => erreursConsole.push(e.message));
-    await page.goto('/');
+    await page.goto('/ecarts');
     // Hydratation : le bouton doit répondre avant tout dépôt.
     await expect(page.getByRole('button', { name: 'Choisir un fichier' })).toBeEnabled();
   });

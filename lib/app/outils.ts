@@ -13,7 +13,7 @@ export type NomIconeOutil = 'ecarts' | 'tri' | 'ecartsN2' | 'controle';
  * une étape = ajouter une entrée ici et sa place dans ORDRE_OUTILS (design-system.md §8).
  */
 export interface DescriptionOutil {
-  /** Chemin de la page (« / », « /tri-liste »). */
+  /** Chemin de la page (« / » = étape 1, « /ecarts »). */
   href: string;
   /** Libellé de l'onglet (et titre des renvois « Aller à « … » »). */
   libelle: string;
@@ -35,7 +35,7 @@ export interface DescriptionOutil {
 
 export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
   ecarts: {
-    href: '/',
+    href: '/ecarts',
     libelle: 'Liste des écarts → Liste de comptage N°2',
     libelleCourt: 'Écarts → Liste de comptage N°2',
     icone: 'ecarts',
@@ -44,7 +44,7 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
     entree: 'etatEcarts',
   },
   triListe: {
-    href: '/tri-liste',
+    href: '/',
     libelle: 'Trier la liste des pièces non comptées',
     icone: 'tri',
     rubrique: 'Tri par casier',

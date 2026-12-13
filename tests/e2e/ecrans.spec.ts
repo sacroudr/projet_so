@@ -46,7 +46,7 @@ interface Outil {
 const OUTILS: readonly Outil[] = [
   {
     nom: 'ecarts',
-    chemin: '/',
+    chemin: '/ecarts',
     fichier: 'exemple1.pdf',
     libelleApercu: 'Aperçu de la liste de comptage',
     attendreSucces: (page) =>
@@ -57,7 +57,7 @@ const OUTILS: readonly Outil[] = [
   },
   {
     nom: 'tri',
-    chemin: '/tri-liste',
+    chemin: '/',
     fichier: 'liste_reelle_non_triee.pdf',
     libelleApercu: 'Aperçu de la liste triée',
     attendreSucces: (page) =>

@@ -81,6 +81,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: construireEnTetes(estDev) }];
   },
+  // Étape 1 = tri de la liste, servie à l'accueil depuis le 13/12/2026 (demande de Sonia) :
+  // les anciens favoris « /tri-liste » y mènent.
+  async redirects() {
+    return [{ source: '/tri-liste', destination: '/', permanent: false }];
+  },
 };
 
 /**

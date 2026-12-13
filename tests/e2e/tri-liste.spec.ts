@@ -37,7 +37,7 @@ test.describe('trier une liste de comptage', () => {
 
   test.beforeEach(async ({ page, baseURL }) => {
     surveillance = surveiller(page, new URL(baseURL ?? '').origin);
-    await page.goto('/tri-liste');
+    await page.goto('/');
   });
 
   test.afterEach(() => {
@@ -221,14 +221,14 @@ test.describe('trier une liste de comptage', () => {
     await page
       .getByRole('link', { name: 'Aller à « Liste des écarts → Liste de comptage N°2 »' })
       .click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/ecarts$/);
     await expect(page.getByTestId('zone-depot')).toBeVisible();
   });
 
   test('dépôt croisé réciproque : une liste de comptage sur la page 1 → renvoi vers le tri', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('/ecarts');
     await deposerParBouton(page, 'liste_melangee_2p.pdf');
     const alerte = page.getByRole('alert').filter({ hasText: MESSAGES.pasEtatEcarts });
     await expect(alerte).toBeVisible();
@@ -236,7 +236,7 @@ test.describe('trier une liste de comptage', () => {
     await page
       .getByRole('link', { name: 'Aller à « Trier la liste des pièces non comptées »' })
       .click();
-    await expect(page).toHaveURL(/\/tri-liste$/);
+    await expect(page).toHaveURL(/\/$/);
     await deposerParBouton(page, 'liste_melangee_2p.pdf');
     await expect(page.getByTestId('recapitulatif')).toHaveText(
       '60 articles · 5 sans casier · 6 pages',

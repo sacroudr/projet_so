@@ -198,7 +198,7 @@ test.describe('page 3 : écarts N°2 → liste de comptage N°3', () => {
     await page
       .getByRole('link', { name: 'Aller à « Trier la liste des pièces non comptées »' })
       .click();
-    await expect(page).toHaveURL(/\/tri-liste$/);
+    await expect(page).toHaveURL(/\/$/);
   });
 
   test('écran étroit (< 1104 px) : aperçu sans N° ni Constr., Mont. Ecart visible', async ({

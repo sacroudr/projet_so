@@ -19,7 +19,7 @@ test.describe('parcours complet', () => {
 
   test.beforeEach(async ({ page, baseURL }) => {
     surveillance = surveiller(page, new URL(baseURL ?? '').origin);
-    const reponse = await page.goto('/');
+    const reponse = await page.goto('/ecarts');
     expect(reponse?.headers()['x-robots-tag']).toContain('noindex');
     expect(reponse?.headers()['content-security-policy']).toContain("object-src 'none'");
   });

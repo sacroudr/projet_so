@@ -43,7 +43,7 @@ test(`PDF de plus de ${PAGES_MAX} pages : refus propre, sans erreur console`, as
   }
   const octets = Buffer.from(await doc.save());
 
-  await page.goto('/');
+  await page.goto('/ecarts');
   await page.locator('input[type="file"]').setInputFiles({
     name: 'enorme.pdf',
     mimeType: 'application/pdf',
