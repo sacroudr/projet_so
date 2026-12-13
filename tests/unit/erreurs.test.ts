@@ -213,13 +213,13 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
     expect(OUTILS.ecartsN2.href).toBe('/ecarts-n2');
     expect(OUTILS.controleStock.libelle).toBe('Contrôle du stock après inventaire');
     expect(OUTILS.controleStock.href).toBe('/controle-stock');
-    expect(ORDRE_OUTILS).toEqual(['ecarts', 'triListe', 'ecartsN2', 'controleStock']);
+    expect(ORDRE_OUTILS).toEqual(['triListe', 'ecarts', 'ecartsN2', 'controleStock']);
   });
 
   it('libellés courts de la barre (sous 1536 px) : extraits du titre complet (WCAG 2.5.3)', () => {
     expect(ORDRE_OUTILS.map(libelleBarre)).toEqual([
-      'Écarts → Liste de comptage N°2',
       'Trier la liste des pièces non comptées',
+      'Écarts → Liste de comptage N°2',
       'Écarts N°2 → Liste de comptage N°3',
       'Contrôle du stock',
     ]);
@@ -232,8 +232,8 @@ describe('rédaction des messages (infinitif, sans « vous »)', () => {
     expect(ORDRE_OUTILS.map(numeroEtape)).toEqual([1, 2, 3, 4]);
     expect(ORDRE_OUTILS.map(intituleEtape)).toEqual(['Étape 1', 'Étape 2', 'Étape 3', 'Étape 4']);
     expect(ORDRE_OUTILS.map((outil) => OUTILS[outil].rubrique)).toEqual([
-      'Écarts d’inventaire',
       'Tri par casier',
+      'Écarts d’inventaire',
       'Écarts N°2',
       'Contrôle du stock',
     ]);

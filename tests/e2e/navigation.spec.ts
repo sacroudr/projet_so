@@ -11,11 +11,11 @@ const ECARTS = 'Liste des écarts → Liste de comptage N°2';
 const TRI = 'Trier la liste des pièces non comptées';
 const N3 = 'Liste des écarts N°2 → Liste de comptage N°3';
 const CONTROLE = 'Contrôle du stock après inventaire';
-const ONGLETS = [ECARTS, TRI, N3, CONTROLE];
+const ONGLETS = [TRI, ECARTS, N3, CONTROLE];
 /** Libellés visibles sous 1536 px (extraits des titres complets) et à partir de 1536 px. */
 const VISIBLES_ETROIT = [
-  'Écarts → Liste de comptage N°2',
   TRI,
+  'Écarts → Liste de comptage N°2',
   'Écarts N°2 → Liste de comptage N°3',
   'Contrôle du stock',
 ];
@@ -69,19 +69,19 @@ test.describe('barre de navigation', () => {
     ]);
     await expect(navigation(page).locator('[data-connecteur-etapes]')).toHaveCount(3);
     await verifierActif(page, ECARTS);
-    await expect(page.getByText('Étape 1 · Écarts d’inventaire')).toBeVisible();
+    await expect(page.getByText('Étape 2 · Écarts d’inventaire')).toBeVisible();
     // Étape active : pastille pleine --primary (#007979), chiffre blanc ; les autres non remplies.
     const fondPastilles = await navigation(page)
       .locator('a > span[aria-hidden="true"]')
       .evaluateAll((pastilles) => pastilles.map((p) => getComputedStyle(p).backgroundColor));
-    expect(fondPastilles[0]).toBe('rgb(0, 121, 121)');
-    expect(fondPastilles.slice(1)).toEqual([
+    expect(fondPastilles[1]).toBe('rgb(0, 121, 121)');
+    expect([fondPastilles[0], ...fondPastilles.slice(2)]).toEqual([
       'rgba(0, 0, 0, 0)',
       'rgba(0, 0, 0, 0)',
       'rgba(0, 0, 0, 0)',
     ]);
 
-    // Navigation libre : l'étape 3 est accessible directement depuis l'étape 1.
+    // Navigation libre : l'étape 3 est accessible directement depuis l'étape 2.
     await lien(page, N3).click();
     await expect(page).toHaveURL(/\/ecarts-n2$/);
     await verifierActif(page, N3);
@@ -94,7 +94,7 @@ test.describe('barre de navigation', () => {
     await expect(page.getByRole('heading', { level: 1, name: TRI })).toBeVisible();
     await expect(page).toHaveTitle(TRI);
     await verifierActif(page, TRI);
-    await expect(page.getByText('Étape 2 · Tri par casier')).toBeVisible();
+    await expect(page.getByText('Étape 1 · Tri par casier')).toBeVisible();
     await expect(page.getByText(/il n’est envoyé nulle part/)).toBeVisible();
 
     await lien(page, N3).click();
@@ -227,14 +227,15 @@ test.describe('barre de navigation', () => {
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Gueudet' })).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(lien(page, ECARTS)).toBeFocused();
-    // Focus visible : anneau menthe de 2 px autour de l'étape focalisée.
-    await expect(lien(page, ECARTS)).toHaveCSS('outline-style', 'solid');
-    await expect(lien(page, ECARTS)).toHaveCSS('outline-color', 'rgb(104, 200, 177)');
-    await page.keyboard.press('Tab');
     await expect(lien(page, TRI)).toBeFocused();
+    // Focus visible : anneau menthe de 2 px autour de l'étape focalisée.
+    await expect(lien(page, TRI)).toHaveCSS('outline-style', 'solid');
+    await expect(lien(page, TRI)).toHaveCSS('outline-color', 'rgb(104, 200, 177)');
+    await page.keyboard.press('Tab');
+    await expect(lien(page, ECARTS)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(lien(page, N3)).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(lien(page, TRI)).toBeFocused();
     await page.keyboard.press('Enter');
@@ -243,6 +244,8 @@ test.describe('barre de navigation', () => {
     // La barre fait partie de la coque commune : le focus reste sur le lien activé, et les
     // tabulations suivantes atteignent le dernier onglet puis le dépôt de la nouvelle page.
     await expect(lien(page, TRI)).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(lien(page, ECARTS)).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(lien(page, N3)).toBeFocused();
     await page.keyboard.press('Tab');

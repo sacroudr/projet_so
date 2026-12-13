@@ -77,7 +77,7 @@ export const OUTILS: Readonly<Record<Outil, DescriptionOutil>> = {
  * Ordre du parcours : la position dans cette liste EST le numéro d'étape (1, 2, 3…), affiché
  * dans la navbar et la pastille d'en-tête. Source unique : aucun numéro n'est écrit en dur.
  */
-export const ORDRE_OUTILS: readonly Outil[] = ['ecarts', 'triListe', 'ecartsN2', 'controleStock'];
+export const ORDRE_OUTILS: readonly Outil[] = ['triListe', 'ecarts', 'ecartsN2', 'controleStock'];
 
 /** Numéro d'étape (à partir de 1) d'un outil dans le parcours. */
 export function numeroEtape(outil: Outil): number {
